@@ -609,6 +609,22 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // The open at session start is unasked, so a narrow terminal leaves the pane
+  // waiting undrawn. An open made while the person's prompt is being submitted
+  // counts as asked and is placed at any width.
+  on('prompt.submit', async ($, e, next) => {
+    if (vault && !isClosed) {
+      try {
+        const panes = await $.ui.panes()
+        if (panes.some(p => p.id === PANE && !p.isPlaced)) await $.ui.open({ id: PANE, title: 'Tasks' })
+      } catch {
+        // the pane is not worth holding a prompt back for
+      }
+    }
+
+    return next(e)
+  })
+
   // Redraw the gauge as soon as the context fill moves.
   on('session.measure', ($, e, next) => {
     if (vault) $.ui.invalidate('ui.render')
@@ -619,6 +635,8 @@ export const register: Register = on => {
   // Quiet rows above the prompt: the way back to the pane while it is closed,
   // and one row with the context gauge, the session's folder and its branch.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    // The first draw can come before session.start has found the vault.
+    vault = vault ?? (await findVault($))
     if (!vault || e.props.hasSurvey) return next(e)
     const ui = $.ui.resolve(e) as any
     const { Box, Text, Button, Svg } = ui
