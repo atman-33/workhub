@@ -468,3 +468,64 @@ test('a waiting task cannot be moved to Doing', async ($, on) => {
   await ui.unmount()
 })
 
+
+// ---- a pane the engine left waiting
+const submitIn = async ($: any, on: any, panes: object[], cwd = VAULT) => {
+  const opened: string[] = []
+  stub(on, undefined, cwd)
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: undefined }))
+  on('clock.every', () => ({ value: undefined }))
+  on('ui.open', (_: any, e: any) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+  on('ui.panes', () => ({ value: panes }))
+  on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
+  await $.session.start({ cwd, surface: 'terminal', isInteractive: true })
+  opened.length = 0 // the open at session start is not what these tests count
+  return opened
+}
+
+// the engine fills the rest of a prompt's input; a test gives the text alone
+const submit = ($: any) => $.prompt.submit({ text: 'hello' })
+
+const waiting = { id: 'workhub-tasks', title: 'Tasks', isShown: false, isFocused: false, isPlaced: false }
+
+test('a prompt opens a waiting pane again and still enters', async ($, on) => {
+  const opened = await submitIn($, on, [waiting])
+  const result: any = await submit($)
+  expect(opened).toEqual(['workhub-tasks'])
+  expect(result.text).toBe('hello')
+})
+
+test('a prompt leaves a placed pane alone', async ($, on) => {
+  const opened = await submitIn($, on, [{ ...waiting, isShown: true, isPlaced: true }])
+  await submit($)
+  expect(opened).toEqual([])
+})
+
+test('a prompt does not open a pane that is not open', async ($, on) => {
+  const opened = await submitIn($, on, [])
+  await submit($)
+  expect(opened).toEqual([])
+})
+
+test('a prompt outside a vault opens nothing', async ($, on) => {
+  const opened = await submitIn($, on, [waiting], '/somewhere/else')
+  await submit($)
+  expect(opened).toEqual([])
+})
+
+test('the row above the prompt draws before session.start has run', async ($, on) => {
+  stub(on, undefined)
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: 'main', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('session.usage', () => ({ value: { context: { percent: 10, window: 200000 }, rateLimits: [], startedAt: 0 } }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
+  expect(text).toContain('10%')
+  expect(text).toContain('main')
+  await ui.unmount()
+})

@@ -13,6 +13,8 @@ A sidebar pane listing the vault's tasks:
 - a project filter, remembered across sessions;
 - the task id opens the task note in Obsidian, the `▤` glyph opens its backlog
   item (Windows `rundll32`, macOS `open`, Linux `xdg-open`);
+- a terminal narrower than 144 columns holds the pane back at session start; the
+  first prompt you send brings it up (a pane you closed yourself stays closed);
 - when the pane is closed, a quiet `Tasks` row above the prompt opens it again;
   `/workhub-tasks` does the same.
 
