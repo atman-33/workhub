@@ -137,6 +137,21 @@ item's `## Status` to it.
   links the owner pastes, go in `design/references/`.
 - **Read before changing behavior.** Check the area's README and `accepted`
   notes first; treat `draft` notes as proposals, not as settled.
+- **One fact, one note.** Each design fact has one home; every other note
+  links to it (`[[...]]`) instead of restating it.
+- **Search before creating.** Read the area's `README.md` and its notes first.
+  Add to the note that already covers the subject, and create a new one only
+  when none does.
+- **Merge memos into the master.** When you take in an owner's memo or an
+  original draft on a subject a design note already covers, fold its content
+  into that note and move the original to `archive/<project-slug>/`, marked as
+  a record that is no longer updated. It does not stay in `design/` beside the
+  master.
+- **Spec first, reasons second.** In a note with a spec section and decision
+  memos, a new decision rewrites the spec section. The memo records only the
+  date, the reason and the history, without repeating the spec values.
+- **Report duplicates.** When two notes overlap or contradict each other, tell
+  the owner the paths and a proposed merge, and rewrite only after they decide.
 
 Where a note goes:
 

@@ -158,6 +158,12 @@ Append to `_ai/logs/kb-log.md`:
 
 ### Container Selection Rules
 - `projects/`: always place documents inside a project folder named after the project, and inside it, into the owning backlog item's folder (`backlog/B-NNN-*/`) with `NNN-` numbering in tens (`NNN-T-XXXX-<title>.md` for task outputs) — never loose at the project root. Project-wide knowledge that belongs to no single item goes to `design/` when it is about what the project builds and how it behaves (`status: draft` while under discussion), and to `dev-notes/` when it is about how the project is developed. The closed root set (`README.md`, `prd.md`, `roadmap.md`, `links.md`, `glossary.md`, `_index.md`) is never an ingest target
+- `design/` keeps one note per subject (the vault's
+  `.claude/rules/projects.md`, *Design notes*). Before planning a move into it,
+  read the area's `README.md` and notes. When a note already covers the subject,
+  plan a **merge** instead: fold the content into that note and move the
+  original to `archive/<project-slug>/`, marked as a record that is no longer
+  updated. Show both paths in the plan and merge only after approval
 - `knowledge/`: place documents inside a topic folder; topic names describe a
   durable theme, not a one-off document title
 - `archive/`: preserve the source container name when practical; otherwise
@@ -249,7 +255,8 @@ For each candidate, run the normal READ → ANALYZE → PLAN classification, the
   FRONTMATTER → WIKILINK → BACKLINK → INDEX steps as usual.
 - **Defer (do not move)** and record a `pending-review` entry in the log when
   any of these is true: confidence is low, multiple containers are plausible, a
-  new subdirectory would be required, or a rename needs human judgement. Never
+  new subdirectory would be required, a rename needs human judgement, or an
+  existing `design/` note already covers the subject (a merge). Never
   create folders and never rename ambiguous files unattended — these need a
   human. Leave the file in place and route it through the review task below.
   (The **review task is the one exception** to the no-tasks-unattended rule;
