@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.176.0 (2026-12-01)
+
+- **Design notes keep one home per fact** (T-1560). Specs and decision memos used to sit side by side and drift into copies. The vault's project rules now say to link instead of restating, to search before creating a note, to merge an owner's memo into the master and archive the original, to let a new decision rewrite the spec section while the memo keeps only date and reason, and to report overlapping notes before rewriting them. `kb-ingest` proposes a merge instead of filing a second note into `design/`. Existing vaults get the rules on the next template update.
+- **The vault's OpenCode plugins load again** (T-1374). OpenCode 1.18.35 stopped loading the old function-style plugins, so all of the template's plugins failed on the desktop app. They are ported to the `Plugin.define` form. Existing vaults get them on the next template update.
+- **New vaults no longer register the serena MCP server** (T-1359). It is heavy (a Python toolchain and language servers) and rarely used. The `mcp-serena` plugin stays available as an opt-in for Claude Code, and `docs/plugins.md` explains how to wire it into OpenCode by hand. In an existing vault the untouched launcher shows up in the template update dialog as removable.
+
 ## 0.175.0 (2026-11-17)
 
 - **Ink can copy just an area right after `Alt + C`** (T-1316). Capturing the screen and then wanting only part of it used to mean going to the app to crop. After a capture is saved the overlay now stays up in an area-select mode: one drag copies that area to the clipboard (no file is written), and `Esc` or a plain click returns to the pen. `Alt + C` also works with nothing drawn, so a bare screenshot can be saved and cropped. The existing save behaviour is unchanged.
