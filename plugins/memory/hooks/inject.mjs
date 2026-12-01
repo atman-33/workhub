@@ -53,9 +53,7 @@ try {
     db.close();
   }
 
-  const out = [reminder, text].filter(Boolean).join("
-
-");
+  const out = [reminder, text].filter(Boolean).join("\n\n");
   if (out) console.log(out);
 } catch (err) {
   // Never fail the prompt over a memory problem.
