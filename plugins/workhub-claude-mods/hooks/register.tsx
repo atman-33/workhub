@@ -562,7 +562,7 @@ function locationRow({ Box, Text, Svg }: any, loc: Location | undefined, showPar
 // them all, the parent folder goes first, then the token counts, then the bar
 // (the percentage stays); the folder name and the branch are kept. Widths are
 // cell counts, the bar standing for ten.
-function fitRow(columns: number, ctx: Context, loc: Location | undefined) {
+function fitRow(columns: number, ctx: Context, loc: Location | undefined, extra = 0) {
   const BAR = 10
   const pct = ctx.percent === undefined ? 2 : `${ctx.percent}%`.length + 1
   const tok = ctx.tokens !== undefined && ctx.window !== undefined
@@ -573,16 +573,25 @@ function fitRow(columns: number, ctx: Context, loc: Location | undefined) {
   const branch = loc && loc.branch ? 3 + 2 + loc.branch.length : 0
   const show = { bar: true, tokens: true, parent: true }
   const width = () =>
-    (show.bar ? BAR : 0) + pct + (show.tokens ? tok : 0) + folder + (show.parent ? parent : 0) + branch
+    (show.bar ? BAR : 0) + pct + (show.tokens ? tok : 0) + folder + (show.parent ? parent : 0) + branch + extra
   if (width() > columns) show.parent = false
   if (width() > columns) show.tokens = false
   if (width() > columns) show.bar = false
   return show
 }
 
-function statusRow(ui: any, columns: number, ctx: Context, loc: Location | undefined) {
-  const { Box } = ui
-  const show = fitRow(columns, ctx, loc)
+function statusRow(
+  ui: any,
+  columns: number,
+  ctx: Context,
+  loc: Location | undefined,
+  artifacts?: { paths: string[]; open: (path: string) => void },
+) {
+  const { Box, Select } = ui
+  const list = Select && artifacts?.paths.length ? artifactOptions(artifacts.paths) : undefined
+  // "Files (N)" and the arrow the dropdown draws, plus the gap before it.
+  const extra = list ? 3 + 9 + String(artifacts!.paths.length).length : 0
+  const show = fitRow(columns, ctx, loc, extra)
   const where = locationRow(ui, loc, show.parent)
   return (
     <Box alignItems="center" overflow="hidden">
@@ -592,8 +601,76 @@ function statusRow(ui: any, columns: number, ctx: Context, loc: Location | undef
           {where}
         </Box>
       )}
+      {list && (
+        <Box marginLeft={3} flexShrink={0}>
+          <Select
+            key="artifacts"
+            options={[{ value: '', label: `Files (${artifacts!.paths.length})` }, ...list]}
+            value=""
+            onSelect={(value: string) => {
+              if (value) artifacts!.open(value)
+            }}
+          />
+        </Box>
+      )}
     </Box>
   )
+}
+
+// ---------------------------------------------------------------- artifacts
+// Files the session wrote inside the vault. A dropdown stands in for an
+// accordion: it is closed until opened, the engine scrolls a long list, and it
+// takes one line. Newest first.
+const ARTIFACT_MAX = 30
+const ARTIFACT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
+// Written by the agents as a matter of course, not deliverables.
+const ARTIFACT_SKIP = /^(tasks|_ai|[.]claude|[.]workhub)[/]/
+
+// The file a tool call wrote, as a vault-relative-checked absolute path with
+// forward slashes, or undefined when it is not a deliverable of this vault.
+function artifactPath(vault: string, tool: string, input: Record<string, unknown>): string | undefined {
+  if (!ARTIFACT_TOOLS.has(tool)) return undefined
+  const raw = input.file_path ?? input.notebook_path
+  if (typeof raw !== 'string') return undefined
+  const path = norm(raw)
+  if (!path.startsWith(`${vault}/`)) return undefined
+  if (ARTIFACT_SKIP.test(path.slice(vault.length + 1))) return undefined
+
+  return path
+}
+
+// Newest first, each file once, the list capped.
+function withArtifact(list: string[], path: string): string[] {
+  return [path, ...list.filter(p => p !== path)].slice(0, ARTIFACT_MAX)
+}
+
+// A resumed session, or a reload of this mod, still has the transcript.
+async function readArtifacts($: any, vault: string): Promise<string[]> {
+  let list: string[] = []
+  try {
+    for (const m of await $.session.messages()) {
+      for (const use of m.toolUses ?? []) {
+        if (use.isError) continue
+        const path = artifactPath(vault, use.tool, use.input ?? {})
+        if (path) list = withArtifact(list, path)
+      }
+    }
+  } catch {
+    // no transcript to read: the list fills as files are written
+  }
+
+  return list
+}
+
+// A file name, with its folder when another file shares the name.
+function artifactOptions(paths: string[]): { value: string; label: string }[] {
+  const name = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+  return paths.map(p => {
+    const dup = paths.some(q => q !== p && name(q) === name(p))
+    const parts = p.split('/')
+
+    return { value: p, label: dup ? parts.slice(-2).join('/') : name(p) }
+  })
 }
 
 // ---------------------------------------------------------------- mod
@@ -607,10 +684,28 @@ export const register: Register = on => {
   // Whether the Inbox section is shown; read from $.store on the first draw.
   let showInbox: boolean | undefined
 
+  // The files this session wrote in the vault, newest first.
+  let artifacts: string[] = []
+
+  // A written file joins the list once the call has gone through.
+  on('tool.call', async ($, e: any, next) => {
+    const ran = await next(e)
+    if (vault && ran.deny === undefined && ran.isError !== true) {
+      const path = artifactPath(vault, e.tool, e)
+      if (path) {
+        artifacts = withArtifact(artifacts, path)
+        $.ui.invalidate('ui.render')
+      }
+    }
+
+    return ran
+  })
+
   on('session.start', async ($, e, next) => {
     vault = await findVault($)
     compactWindow = undefined
     if (!vault) return next(e)
+    artifacts = await readArtifacts($, vault)
     await $.command.register({
       name: 'workhub-tasks',
       description: "Show today's workhub tasks in a pane",
@@ -672,7 +767,10 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e) as any
     const { Box, Text, Button, Svg } = ui
     const context = await readContext($)
-    const status = statusRow(ui, e.props.bodyColumns, context, await readLocation($))
+    const status = statusRow(ui, e.props.bodyColumns, context, await readLocation($), {
+      paths: artifacts,
+      open: path => void openInObsidian($, path),
+    })
     if (!isClosed) return status
     const { tasks } = await load($, vault)
     // What is in flight, not what is finished: one icon and count per status.
