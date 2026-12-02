@@ -248,6 +248,14 @@ const BAND = {
 
 type Git = { branch?: string; sha?: string }
 
+// What `$.session.messages()` answers in the band tests.
+let transcript: any[] = []
+const wrote = (tool: string, file_path: string, isError?: true) => ({
+  role: 'assistant',
+  text: '',
+  toolUses: [{ tool_use_id: file_path, tool, input: { file_path }, isError }],
+})
+
 const mountBand = async (
   $: any,
   on: any,
@@ -270,6 +278,8 @@ const mountBand = async (
   on('command.register', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.every', () => ({ value: undefined }))
+  on('session.messages', () => ({ value: transcript }))
+  on('tool.call', () => ({ result: {} }))
   // `rawMaxTokens` in the context stands for the compaction window: it comes
   // back only when the call asks for a breakdown, as the engine does.
   const { rawMaxTokens, ...figures } = context as { rawMaxTokens?: number }
@@ -319,6 +329,40 @@ test('the gauge keeps the model window when compaction is not smaller', async ($
   const text = await gaugeText($, on, { percent: 64, tokens: 128000, window: 200000, rawMaxTokens: 200000 })
   expect(text).toContain('64%')
   expect(text).toContain('128k / 200k')
+})
+
+test('files the session wrote in the vault are listed, newest first, deliverables only', async ($, on) => {
+  transcript = [
+    wrote('Write', '/vault/projects/0010-workhub/backlog/B-066-x/report.md'),
+    wrote('Edit', '/vault/tasks/T-1 task.md'),
+    wrote('Write', '/vault/_ai/logs/raw.md'),
+    wrote('Write', '/elsewhere/other.md'),
+    wrote('Write', '/vault/knowledge/failed.md', true),
+    wrote('Write', '/vault/knowledge/note.md'),
+    wrote('Edit', '/vault/projects/0010-workhub/backlog/B-066-x/report.md'),
+  ]
+  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  const select: any = await ui.find({ type: 'Select' })
+  transcript = []
+  expect(select.props.options.map((o: any) => o.label)).toEqual(['Files (2)', 'report.md', 'note.md'])
+  expect(select.props.options[1].value).toBe('/vault/projects/0010-workhub/backlog/B-066-x/report.md')
+  await ui.unmount()
+})
+
+test('no files written, no dropdown', async ($, on) => {
+  transcript = []
+  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  expect(await ui.find({ type: 'Select' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a file written during the session joins the list', async ($, on) => {
+  transcript = []
+  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  await $.tool.call({ tool: 'Write', file_path: '/vault/knowledge/new.md', content: 'x' })
+  const select: any = await ui.find({ type: 'Select' })
+  expect(select.props.options.map((o: any) => o.label)).toEqual(['Files (1)', 'new.md'])
+  await ui.unmount()
 })
 
 test('the gauge has no figure before the first response', async ($, on) => {

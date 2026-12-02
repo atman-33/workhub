@@ -51,6 +51,16 @@ the parent folder first, then the token counts, then the bar (the percentage
 stays); the folder name and the branch are kept. While the pane is closed the
 `Tasks` row sits on top, on a line of its own.
 
+## Files the session wrote
+
+Once the session has written a file inside the vault (Write, Edit, MultiEdit,
+NotebookEdit), a `Files (N)` dropdown joins the same row, newest first (30 at
+most). Picking one opens it in Obsidian. A dropdown stands in for an accordion: a
+mod's Box has no vertical scroll, and the engine scrolls a long dropdown itself.
+`tasks/`, `_ai/`, `.claude/` and `.workhub/` are left out (written as a matter of
+course), as is anything outside the vault. The list is rebuilt from the transcript
+when a session starts or resumes. Files made through Bash are not seen.
+
 ## Where it runs
 
 Only inside a workhub vault. At session start the mod walks up from the
