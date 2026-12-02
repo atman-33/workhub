@@ -270,7 +270,16 @@ const mountBand = async (
   on('command.register', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.every', () => ({ value: undefined }))
-  on('session.usage', () => ({ value: { context, rateLimits: [], startedAt: 0 } }))
+  // `rawMaxTokens` in the context stands for the compaction window: it comes
+  // back only when the call asks for a breakdown, as the engine does.
+  const { rawMaxTokens, ...figures } = context as { rawMaxTokens?: number }
+  on('session.usage', (_: any, e: any) => ({
+    value: {
+      context: e.breakdown && rawMaxTokens ? { ...figures, breakdown: { rawMaxTokens } } : figures,
+      rateLimits: [],
+      startedAt: 0,
+    },
+  }))
   await $.session.start({ cwd: VAULT, surface: 'terminal', isInteractive: true })
   return $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: columns }, surface })
 }
@@ -298,6 +307,18 @@ test('the gauge reads the percentage and the token counts, with no emoji', async
   expect(text).toContain('64%')
   expect(text).toContain('128k / 200k')
   expect(text).not.toMatch(/[🟢🟡🔴⚪]/u)
+})
+
+test('the gauge measures against the compaction window when it is smaller', async ($, on) => {
+  const text = await gaugeText($, on, { percent: 20, tokens: 200000, window: 1000000, rawMaxTokens: 400000 })
+  expect(text).toContain('50%')
+  expect(text).toContain('200k / 400k')
+})
+
+test('the gauge keeps the model window when compaction is not smaller', async ($, on) => {
+  const text = await gaugeText($, on, { percent: 64, tokens: 128000, window: 200000, rawMaxTokens: 200000 })
+  expect(text).toContain('64%')
+  expect(text).toContain('128k / 200k')
 })
 
 test('the gauge has no figure before the first response', async ($, on) => {

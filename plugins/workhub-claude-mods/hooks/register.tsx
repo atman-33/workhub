@@ -388,9 +388,39 @@ const LEVELS = [
 
 type Context = { percent?: number; tokens?: number; window?: number }
 
+// The window compaction really happens at (autoCompactWindow, the env variable)
+// is smaller than the model's window, so the gauge measures against it. Only the
+// `summary` breakdown carries it (`rawMaxTokens`); it is estimated locally, so it
+// is read once a minute and not on every draw.
+const COMPACT_WINDOW_TTL_MS = 60_000
+let compactWindow: { value: number | undefined; at: number } | undefined
+
+async function readCompactWindow($: any): Promise<number | undefined> {
+  const now = Number(await $.clock.now())
+  if (compactWindow && now - compactWindow.at < COMPACT_WINDOW_TTL_MS) return compactWindow.value
+  let value: number | undefined
+  try {
+    const raw = (await $.session.usage({ breakdown: 'summary' })).context?.breakdown?.rawMaxTokens
+    if (typeof raw === 'number' && raw > 0) value = raw
+  } catch {
+    // an older engine or an unbound session: fall back to the model's window
+  }
+  compactWindow = { value, at: now }
+
+  return value
+}
+
 async function readContext($: any): Promise<Context> {
   try {
-    return (await $.session.usage()).context ?? {}
+    const { window, tokens, percent } = (await $.session.usage()).context ?? {}
+    const compact = await readCompactWindow($)
+    if (!compact || window === undefined || compact >= window) return { window, tokens, percent }
+    // percent is the model-window figure; recompute it against the compaction window.
+    return {
+      window: compact,
+      tokens,
+      percent: tokens === undefined ? undefined : Math.round((tokens / compact) * 100),
+    }
   } catch {
     return {}
   }
@@ -579,6 +609,7 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     vault = await findVault($)
+    compactWindow = undefined
     if (!vault) return next(e)
     await $.command.register({
       name: 'workhub-tasks',
