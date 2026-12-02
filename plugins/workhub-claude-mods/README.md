@@ -37,7 +37,10 @@ The pane refreshes every 15 seconds. Right-click menus and drag and drop are not
 ## Context gauge
 
 A row above the prompt shows how full the context window is, as a bar, a
-percentage and the token counts. The bar's colour is the signal: green below
+percentage and the token counts. The figure is measured against the window
+compaction really happens at (`autoCompactWindow`, or
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) when that is smaller than the model's window,
+so 400k of a 1M model reads as 100%, not 40%. The bar's colour is the signal: green below
 60%, yellow from 60%, red from 80%. Until the first response of a session and
 right after a compaction it is an empty grey bar and a dash.
 
