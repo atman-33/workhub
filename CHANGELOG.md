@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.177.0 (2026-12-02)
+
+- **The context gauge in `workhub-claude-mods` measures against the compaction window** (T-1573). It divided by the model's window (1M) while Claude Code compacts at `autoCompactWindow` (400k), so the bar sat at 40% when compaction was about to start. The gauge now reads the compaction window from the session's usage breakdown, caches it for a minute, and keeps the model window when no smaller one is set. The plugin is 0.7.0.
+- **The mods' gauge row lists the files a session wrote** (T-1574). Finding what a session produced in the vault meant scrolling the transcript. A `Files (N)` dropdown now sits on the same row, newest first (30 at most), and picking one opens it in Obsidian. It covers Write, Edit, MultiEdit and NotebookEdit inside the vault, skips `tasks/`, `_ai/`, `.claude/` and `.workhub/`, and is rebuilt from the transcript when a session resumes. Files made through Bash are not seen. A dropdown stands in for an accordion, since a mod's Box cannot scroll vertically. The plugin is 0.8.0.
+
 ## 0.176.0 (2026-12-01)
 
 - **Design notes keep one home per fact** (T-1560). Specs and decision memos used to sit side by side and drift into copies. The vault's project rules now say to link instead of restating, to search before creating a note, to merge an owner's memo into the master and archive the original, to let a new decision rewrite the spec section while the memo keeps only date and reason, and to report overlapping notes before rewriting them. `kb-ingest` proposes a merge instead of filing a second note into `design/`. Existing vaults get the rules on the next template update.
