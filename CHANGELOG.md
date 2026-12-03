@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.177.1 (2026-12-03)
+
+- **The `workhub-claude-mods` Tasks pane opens on the first prompt even when session start missed the vault**. If `session.start` could not find the vault, it gave up and nothing tried again, so that session had no pane, no `/workhub-tasks` command and no periodic refresh. The setup now lives in one guarded step that session start runs first and the first prompt runs again when it is still undone, and a prompt also reopens the pane when it is missing altogether, not only when it waits undrawn. A pane closed by hand stays closed. The plugin is 0.8.1.
+
 ## 0.177.0 (2026-12-02)
 
 - **The context gauge in `workhub-claude-mods` measures against the compaction window** (T-1573). It divided by the model's window (1M) while Claude Code compacts at `autoCompactWindow` (400k), so the bar sat at 40% when compaction was about to start. The gauge now reads the compaction window from the session's usage breakdown, caches it for a minute, and keeps the model window when no smaller one is set. The plugin is 0.7.0.
