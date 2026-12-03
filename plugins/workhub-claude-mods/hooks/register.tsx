@@ -673,6 +673,58 @@ function artifactOptions(paths: string[]): { value: string; label: string }[] {
   })
 }
 
+// ---------------------------------------------------------------- reopen
+// Whether a prompt opens the pane again: when it is missing from the open panes
+// or waits there undrawn, never once the person closed it by hand.
+export function reopens(panes: { id: string; isPlaced: boolean }[], isClosed: boolean): boolean {
+  if (isClosed) return false
+  const pane = panes.find(p => p.id === PANE)
+
+  return !pane || !pane.isPlaced
+}
+
+// ---------------------------------------------------------------- setup
+type Boot = { started: boolean; starting?: Promise<Started> }
+// 'fresh' when this call did the setup, 'ready' when it was done before,
+// 'none' when there is no vault to set up for.
+type Started = { state: 'fresh' | 'ready' | 'none'; vault?: string; artifacts?: string[] }
+
+// Find the vault, read the files the session wrote, register /workhub-tasks,
+// open the pane and start the periodic redraw, once per session. session.start
+// runs it first; a vault not found there leaves it undone, and prompt.submit
+// runs it again. `known` is a vault found already. `awaitOpen` holds the caller
+// until the open is made: session.start does not wait, as an unasked open can
+// stay undrawn. Two events arriving together share one run.
+function ensureStarted(
+  $: any,
+  boot: Boot,
+  known: string | undefined,
+  open: boolean,
+  awaitOpen: boolean,
+): Promise<Started> {
+  if (boot.started) return Promise.resolve({ state: 'ready' })
+  if (boot.starting) return boot.starting
+  boot.starting = (async (): Promise<Started> => {
+    const vault = known ?? (await findVault($))
+    if (!vault) return { state: 'none' }
+    const artifacts = await readArtifacts($, vault)
+    await $.command.register({
+      name: 'workhub-tasks',
+      description: "Show today's workhub tasks in a pane",
+    })
+    const opening = open ? $.ui.open({ id: PANE, title: 'Tasks' }) : undefined
+    $.clock.every(REFRESH_MS, () => $.ui.invalidate('ui.render'))
+    boot.started = true
+    if (opening && awaitOpen) await opening
+
+    return { state: 'fresh', vault, artifacts }
+  })().finally(() => {
+    boot.starting = undefined
+  })
+
+  return boot.starting
+}
+
 // ---------------------------------------------------------------- mod
 export const register: Register = on => {
   // True once the person closed the pane; the band below then offers it back.
@@ -701,17 +753,19 @@ export const register: Register = on => {
     return ran
   })
 
+  // Whether the session's setup has run; see ensureStarted.
+  const boot: Boot = { started: false }
+
+  // The setup's answer, taken in by whichever hook ran it.
+  const took = (r: Started) => {
+    if (r.vault) vault = r.vault
+    if (r.artifacts) artifacts = r.artifacts
+    return r.state
+  }
+
   on('session.start', async ($, e, next) => {
-    vault = await findVault($)
     compactWindow = undefined
-    if (!vault) return next(e)
-    artifacts = await readArtifacts($, vault)
-    await $.command.register({
-      name: 'workhub-tasks',
-      description: "Show today's workhub tasks in a pane",
-    })
-    void $.ui.open({ id: PANE, title: 'Tasks' })
-    $.clock.every(REFRESH_MS, () => $.ui.invalidate('ui.render'))
+    took(await ensureStarted($, boot, await findVault($), !isClosed, false))
 
     return next(e)
   })
@@ -736,16 +790,17 @@ export const register: Register = on => {
   })
 
   // The open at session start is unasked, so a narrow terminal leaves the pane
-  // waiting undrawn. An open made while the person's prompt is being submitted
-  // counts as asked and is placed at any width.
+  // waiting undrawn, and a vault not found then leaves no pane at all. An open
+  // made while the person's prompt is being submitted counts as asked and is
+  // placed at any width. A pane the person closed by hand stays closed.
   on('prompt.submit', async ($, e, next) => {
-    if (vault && !isClosed) {
-      try {
-        const panes = await $.ui.panes()
-        if (panes.some(p => p.id === PANE && !p.isPlaced)) await $.ui.open({ id: PANE, title: 'Tasks' })
-      } catch {
-        // the pane is not worth holding a prompt back for
+    try {
+      const state = took(await ensureStarted($, boot, vault, !isClosed, true))
+      if (state === 'ready' && vault && reopens(await $.ui.panes(), isClosed)) {
+        await $.ui.open({ id: PANE, title: 'Tasks' })
       }
+    } catch {
+      // the pane is not worth holding a prompt back for
     }
 
     return next(e)
