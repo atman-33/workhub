@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { reopens } from './register'
 
 const PANE = {
   plugin: 'workhub-claude-mods',
@@ -16,8 +17,8 @@ const PANE = {
 
 const VAULT = '/vault'
 // The session runs inside the vault: tasks/ and _ai/ exist at its root.
-const inVault = (on: any, cwd = VAULT) => {
-  on('session.cwd', () => ({ value: cwd }))
+const inVault = (on: any, cwd: string | (() => string) = VAULT) => {
+  on('session.cwd', () => ({ value: typeof cwd === 'string' ? cwd : cwd() }))
   on('fs.exists', (_: any, e: any) => ({
     // the engine resolves the path (C:\vault\tasks on Windows), so match its tail
     value: ['/vault/tasks', '/vault/_ai'].some(p =>
@@ -70,7 +71,7 @@ const filterFiles: Record<string, string> = {
   'T-0005 e.md': file('T-0005', 'parked only', 'inbox', 'project: parked\n'),
 }
 
-const stub = (on: any, saved: unknown, cwd = VAULT) => {
+const stub = (on: any, saved: unknown, cwd: string | (() => string) = VAULT) => {
   const now = new Date(2026, 10, 26, 12, 0).getTime()
   inVault(on, cwd)
   on('clock.now', () => ({ value: now }))
@@ -570,10 +571,62 @@ test('a prompt leaves a placed pane alone', async ($, on) => {
   expect(opened).toEqual([])
 })
 
-test('a prompt does not open a pane that is not open', async ($, on) => {
+test('a prompt opens the pane when it is not in the list', async ($, on) => {
   const opened = await submitIn($, on, [])
   await submit($)
+  expect(opened).toEqual(['workhub-tasks'])
+})
+
+// The kit cannot raise a person's close (its `$` has no ui.close), so the
+// condition the prompt hook applies is checked on its own.
+test('a pane the person closed by hand is not opened by a prompt', () => {
+  expect(reopens([], true)).toBe(false)
+  expect(reopens([waiting], true)).toBe(false)
+  expect(reopens([], false)).toBe(true)
+  expect(reopens([waiting], false)).toBe(true)
+  const placed = { ...waiting, isShown: true, isPlaced: true }
+  expect(reopens([placed], false)).toBe(false)
+})
+
+test('a vault missed at session.start is set up by the first prompt', async ($, on) => {
+  // session.start sees a folder outside the vault; by the first prompt the
+  // vault is there to find.
+  let cwd = '/somewhere/else'
+  const opened: string[] = []
+  const commands: string[] = []
+  let timers = 0
+  stub(on, undefined, () => cwd)
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({ value: [] }))
+  on('command.register', (_: any, e: any) => {
+    commands.push(e.name)
+    return { value: undefined }
+  })
+  on('clock.every', () => {
+    timers++
+    return { value: undefined }
+  })
+  on('ui.open', (_: any, e: any) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
+  on('ui.panes', () => ({ value: [] }))
+  on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
+  await $.session.start({ cwd, surface: 'desktop', isInteractive: true })
   expect(opened).toEqual([])
+  expect(commands).toEqual([])
+
+  cwd = VAULT
+  const result: any = await submit($)
+  expect(result.text).toBe('hello')
+  expect(opened).toEqual(['workhub-tasks'])
+  expect(commands).toEqual(['workhub-tasks'])
+  expect(timers).toBe(1)
+
+  // The setup runs once: a second prompt registers nothing more.
+  await submit($)
+  expect(commands).toEqual(['workhub-tasks'])
+  expect(timers).toBe(1)
 })
 
 test('a prompt outside a vault opens nothing', async ($, on) => {
