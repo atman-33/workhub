@@ -162,6 +162,9 @@ A session is named so the session list reads at a glance:
   `.claude/rules/projects.md`), or the `project` slug as written, without the
   folder number, when there is none. `project:` keys always stay the slug.
 - Truncate only the title, to 40 characters; keep the label whole.
+- Take the name from `task-cli` (`start` prints it; `name <task-id>`, or
+  `name --project <slug> --title "…"` without a task) rather than composing it,
+  when naming this session or one you start.
 - A session with neither task nor project is left unnamed.
 - Brackets, not `|`, `:` or `/`: those are special in shells and Windows paths,
   and a session name ends up in workspace labels and transcript file names.

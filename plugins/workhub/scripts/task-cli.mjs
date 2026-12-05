@@ -16,6 +16,7 @@
 //                                 [--worktree] [--depends-on T-0012,T-0034]
 //                                 [--body-file path] [--json]
 //   node task-cli.mjs start  <id> [--force]
+//   node task-cli.mjs name   <id> | [--project p] --title "..."
 //   node task-cli.mjs update <id> [--status s] [--assignee a] [--project p]
 //                                 [--backlog B-NNN]
 //                                 [--priority p] [--model m] [--due d]
@@ -42,6 +43,7 @@ import {
   sweepMarkers,
   writeMarker,
 } from "../lib/session-marker.mjs";
+import { projectLabel, sessionName, taskSessionName } from "../lib/session-name.mjs";
 
 // ---------------------------------------------------------------------
 // vault resolution
@@ -744,6 +746,18 @@ function cmdStart(vault, id, flags) {
   dropLegacyMarker(vault);
   regenerateIndex(vault);
   console.log(`started ${task.id} (status: doing) — ${task.file}`);
+  console.log(`session name: ${taskSessionName(vault, task.id)}`);
+}
+
+/** Prints a session name and writes nothing: for a parent naming a child. */
+function cmdName(vault, id, flags) {
+  if (id) {
+    findTask(vault, id);
+    console.log(taskSessionName(vault, id));
+    return;
+  }
+  if (!flags.title) fail('usage: task-cli name <id> | [--project p] --title "..."');
+  console.log(sessionName(projectLabel(vault, flags.project), "", flags.title));
 }
 
 function cmdUpdate(vault, id, flags) {
@@ -896,6 +910,10 @@ switch (command) {
     cmdStart(resolveVault(flags), id, flags);
     break;
   }
+  case "name": {
+    cmdName(resolveVault(flags), id, flags);
+    break;
+  }
   case "update": {
     if (!id) fail("usage: task-cli update <id> [--status s] [...]");
     cmdUpdate(resolveVault(flags), id, flags);
@@ -917,6 +935,6 @@ switch (command) {
   }
   default:
     fail(
-      "usage: task-cli <list|create|start|update|archive|report|sessions> [args] (see file header for details)",
+      "usage: task-cli <list|create|start|name|update|archive|report|sessions> [args] (see file header for details)",
     );
 }

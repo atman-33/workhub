@@ -113,5 +113,7 @@ work that is already on the board. Neither replaces the other.
   goes through **Send to Claude Desktop** instead.
 - Subagent runs do not show in the session list. Use them sparingly; the
   work stays visible when it has its own session.
+- Any session you start for a task is titled with what `TC name <task-id>`
+  prints, used as it is.
 - A session with no task and no single project is left unnamed, as the vault's
   *Session names* rule says.

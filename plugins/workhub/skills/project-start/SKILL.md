@@ -82,12 +82,10 @@ plus the session's own title (step 6).
    collect the tasks whose `project:` is this slug and whose `status` is not
    `done`. Note any that are `blocked`.
 
-6. **Name the session.** The project is now settled, so apply the vault
-   `CLAUDE.md` *Session names* form for a session with no task:
-   `[<label>] <title>`, where `<label>` is the `alias` in the README
-   frontmatter (the slug when there is none) and `<title>` is a few words on
-   what this session is for, cut at 40 characters. Do it only when the
-   session's current title does not already follow the form. On Claude
+6. **Name the session.** The project is now settled, so name it with what
+   `node "${CLAUDE_PLUGIN_ROOT}/scripts/task-cli.mjs" name --project <slug>
+   --title "<a few words on what this session is for>"` prints, used as it
+   is. Rename only when the current title differs. On Claude
    Desktop `set_session_title` is a deferred tool: load it first, as
    `task-start` step 2 (*Name the session*) describes. Where no such tool
    exists (OpenCode, a bare terminal), skip it.
