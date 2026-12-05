@@ -67,6 +67,15 @@
         ]
       },
       {
+        "matcher": "mcp__ccd_session__start_session|mcp__ccd_session__spawn_task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-title-guard.mjs\""
+          }
+        ]
+      },
+      {
         "matcher": "AskUserQuestion",
         "hooks": [
           {

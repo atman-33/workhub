@@ -82,13 +82,11 @@ argument-hint: "<task-id>"
      note's `## Promoted rules` as an axis. Say which you chose. An answer
      that is not written back gets asked again next time, which is the whole
      problem the policy exists to solve.
-   - **Name the session.** Convention: `[<label>] <task-id> <title>`, or
-     `<task-id> <title>` without a `project`, title cut at 40 characters (the
-     vault's `CLAUDE.md`, *Session names*). `<label>` is the `alias` in
-     `projects/*-<project>/README.md` frontmatter when it has one, else the
-     `project` slug. When the session's current title
-     does not follow it, set it; OpenCode and a bare terminal cannot be
-     renamed, so leave it there.
+   - **Name the session.** `start` printed a `session name:` line (`task-cli
+     name <task-id>` prints it again). Use it as it is; never compose the name
+     yourself. Rename whenever the current title differs from it **in any
+     character**, letter case and label included. OpenCode and a bare terminal
+     cannot be renamed, so leave it there.
      - **Claude Desktop lists `set_session_title` as a deferred tool**
        (`mcp__ccd_session_mgmt__set_session_title`), which cannot be called
        until it is loaded: run `ToolSearch` with
@@ -96,9 +94,8 @@ argument-hint: "<task-id>"
        `session_id: "self"`. Skipping the load is the same as not renaming.
      - Check the current title first (`get_session` with `"self"`). A session
        started from the app's launch button or **Send to Claude Desktop** gets
-       an auto-generated summary title with no `[label]` and often not the
-       task's title; that is the case this step exists for. A chip
-       (`spawn_task`) already carries the right title.
+       an auto-generated summary title, and one started by another session
+       carries whatever that session wrote; compare both with the printed name.
      - If the search finds no such tool, leave the title; that is the host
        saying it cannot rename.
 3. **Settle the backlog item, then load it.** A task's `backlog` frontmatter
