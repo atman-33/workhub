@@ -27,7 +27,8 @@ with the days since `blocked_since` (the title then ends with the
 `depends_on` that is not done yet (`T-0010`, or `T-0010+1` for more). The
 dependency mark clears by itself once those tasks are done, as in the app; an id
 that matches no task is ignored. A waiting task's `⋯` menu has no Doing, which
-`task-cli` would refuse. Task titles are drawn one text step smaller than the
+`task-cli` would refuse. Inbox rows carry both marks as well; their menu has no
+Mark blocked / Clear blocked. Task titles are drawn one text step smaller than the
 section headings (on Claude Code 2.1.330 or later; an older engine refuses a
 text size and would blank the pane, so it keeps the normal size). The task id stays at full size: a `Button` whose label is a
 `Text` is refused by older Claude Code engines and blanks the whole pane.

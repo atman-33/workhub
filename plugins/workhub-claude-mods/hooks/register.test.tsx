@@ -647,3 +647,23 @@ test('the row above the prompt draws before session.start has run', async ($, on
   expect(text).toContain('main')
   await ui.unmount()
 })
+
+test('inbox rows show blocked and open predecessors', async ($, on) => {
+  stubDeps(on)
+  depFiles['T-0010 j.md'] = file(
+    'T-0010',
+    'parked and stuck',
+    'inbox',
+    'blocked: true' + NL + 'blocked_note: spec open' + NL + 'blocked_since: 2026-11-21' + NL,
+  )
+  depFiles['T-0011 k.md'] = file('T-0011', 'parked and waiting', 'inbox', 'depends_on: [T-0005]' + NL)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'inbox-toggle' })
+  const texts = await textList(ui)
+  delete depFiles['T-0010 j.md']
+  delete depFiles['T-0011 k.md']
+  expect(texts).toContain('5d')
+  expect(texts).toContain('parked and stuck — spec open')
+  expect(texts).toContain('T-0005')
+  await ui.unmount()
+})

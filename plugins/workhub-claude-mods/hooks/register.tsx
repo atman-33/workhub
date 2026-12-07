@@ -289,7 +289,7 @@ const MOVES: Record<string, string[]> = {
   done: ['review', 'doing', 'todo', 'archive'],
 }
 
-// A finished or parked task has nothing to block.
+// The menu does not offer to block a finished or parked task.
 const canBlock = (status: string) => status === 'todo' || status === 'doing' || status === 'review'
 
 // One dropdown per open row, so any number of moves fits the pane's width.
@@ -350,11 +350,14 @@ function daysSince(since: string, today: string): number | undefined {
   return Math.max(0, Math.round(ms / 86400000))
 }
 
+// A parked task shows the flag too, so the inbox tells what can start now.
+const showsBlocked = (t: Task) => t.blocked && t.status !== 'done'
+
 // What a row says about being held: red for a wait someone set, yellow for a
 // wait the dependencies make. Both can hold; blocked comes first.
 function marks(t: Task, today: string) {
   const list: { icon: 'ban' | 'hourglass'; color: string; text: string; glyph: string; label: string }[] = []
-  if (t.blocked && canBlock(t.status)) {
+  if (showsBlocked(t)) {
     const days = t.blockedSince ? daysSince(t.blockedSince, today) : undefined
     list.push({
       icon: 'ban',
@@ -1009,7 +1012,7 @@ export const register: Register = on => {
                     >
                       {' '}
                       {t.title}
-                      {t.blocked && canBlock(t.status) && t.blockedNote ? ` — ${t.blockedNote}` : ''}
+                      {showsBlocked(t) && t.blockedNote ? ` — ${t.blockedNote}` : ''}
                     </Text>
                   </Box>
                   {t.backlogFile && (
