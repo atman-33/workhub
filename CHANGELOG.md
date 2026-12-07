@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.178.0 (2026-12-07)
+
+- **Docs and Diagrams keep their pane widths across restarts** (T-1629). A split dragged to a new width came back at the default after a restart, because every tab was built at startup while hidden, and a split built with no width drops its saved layout and writes the default over it. Both tabs are now built the first time they are opened and stay built afterwards.
+- **Session names come from `task-cli`**. One project showed up as `[FF15U]`, `[ff15u]` and `[ff15-reimagined-unity]` because every agent composed names by hand. `task-cli start` now prints the name, `task-cli name` gives it on request, and a hook corrects the label when one session starts another for a task. The `workhub` plugin is 0.56.0; existing vaults get the matching rule on the next template update.
+- **The mods Tasks pane marks blocked tasks in the inbox too** (T-1625). A blocked task still in the inbox looked ready to pick up. Inbox rows now show the blocked mark and note like open rows. The `workhub-claude-mods` plugin is 0.9.0.
+
 ## 0.177.1 (2026-12-03)
 
 - **The `workhub-claude-mods` Tasks pane opens on the first prompt even when session start missed the vault**. If `session.start` could not find the vault, it gave up and nothing tried again, so that session had no pane, no `/workhub-tasks` command and no periodic refresh. The setup now lives in one guarded step that session start runs first and the first prompt runs again when it is still undone, and a prompt also reopens the pane when it is missing altogether, not only when it waits undrawn. A pane closed by hand stays closed. The plugin is 0.8.1.
