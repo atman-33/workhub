@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ChevronsRight,
   CircleHelp,
@@ -34,7 +34,6 @@ import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { ClipsView } from "@/components/clips-view";
 import { DocsView } from "@/components/docs/docs-view";
-import { ErrorBoundary } from "@/components/error-boundary";
 import { HelpView } from "@/components/help-view";
 import { InboxView } from "@/components/inbox-view";
 import { InkView } from "@/components/ink-view";
@@ -76,6 +75,7 @@ import {
 } from "@/components/ui/context-menu";
 import { Hint } from "@/components/ui/hint";
 import { NavTabButton } from "@/components/nav-tab-button";
+import { TabPanel } from "@/components/tab-panel";
 import { TabQuickSwitch } from "@/components/tab-quick-switch";
 import { hideTab, reorderVisible, resolveTabLayout, showTab, toStored } from "@/lib/tab-layout";
 import type { TabLayout } from "@/lib/tab-layout";
@@ -95,27 +95,7 @@ import { configStore } from "@/lib/use-config";
 import { useRecurringTasks } from "@/lib/use-recurring-tasks";
 import { applyLocale, setWindowTitle, useLocale, useT, type MessageKey } from "@/lib/i18n";
 import { useTidyNotifications } from "@/lib/use-tidy-notifications";
-import { cn } from "@/lib/utils";
 import type { Notice, Settings, TemplateDiff, UpdateInfo } from "@/types";
-
-/**
- * One tab's slot in the shell.
- *
- * Every tab is mounted at once and the inactive ones are hidden with CSS,
- * so that switching back to a tab does not throw away its scroll position,
- * its unsaved edits or its watchers. The cost is that a hidden tab still
- * renders — and before this had a boundary, an exception in one of them
- * unmounted the entire app, blanking the window over a view the user could
- * not even see (T-0254). The boundary is inside the hiding wrapper so a
- * failed tab reports itself where that tab lives, and the others carry on.
- */
-function TabPanel({ id, tab, children }: { id: Tab; tab: Tab; children: ReactNode }) {
-  return (
-    <div className={cn("h-full", tab !== id && "hidden")}>
-      <ErrorBoundary label={id}>{children}</ErrorBoundary>
-    </div>
-  );
-}
 
 type Tab =
   | "tasks"
@@ -754,13 +734,13 @@ export default function App() {
               focus={focusFor("repos")}
             />
           </TabPanel>
-          <TabPanel id="diagrams" tab={tab}>
+          <TabPanel id="diagrams" tab={tab} lazy>
             <DiagramsView
               projectsVersion={vaultProjectsVersion}
               focus={focusFor("diagrams")}
             />
           </TabPanel>
-          <TabPanel id="docs" tab={tab}>
+          <TabPanel id="docs" tab={tab} lazy>
             <DocsView />
           </TabPanel>
           <TabPanel id="inbox" tab={tab}>
