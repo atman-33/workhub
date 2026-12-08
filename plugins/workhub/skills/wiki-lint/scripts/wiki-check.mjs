@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Mechanical wiki checks: what can be decided without reading for meaning.
 //
 //   node wiki-check.mjs [--vault <dir>] [--stale-days N] [--zones] [--json]
