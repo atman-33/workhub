@@ -23,13 +23,13 @@ stops being read at all.
 
 ## What does not
 
-- A single past decision → a `type: decision` note in `../notes/`
+- A single past decision → a history line in the wiki (`../wiki/SCHEMA.md`)
 - Anything task- or project-specific → the project's own notes
-- Anything an agent would only need occasionally → `../notes/`
+- Anything an agent would only need occasionally → `../wiki/`
 
 The test is not importance, it is **frequency**: does every session need this,
 or only the sessions that ask? A crucial fact nobody needs every time still
-belongs in `../notes/`, where search will find it.
+belongs in `../wiki/`, where search will find it.
 
 ## What is here
 
@@ -38,7 +38,7 @@ belongs in `../notes/`, where search will find it.
 | `about-me.md` | Background, current work, where the rest of their context lives |
 | `decision-policy.md` | The axes: what an agent may settle alone, what comes back, and the leanings a recommendation is built from |
 | `strategist.md` | The persona and standing instructions the `/strategist` skill runs under |
-| `writing.md` | How memory notes are written — voice, narrative, the evidence boundary |
+| `writing.md` | How memory is written — voice, narrative, the evidence boundary |
 
 ## Caps
 

@@ -42,8 +42,8 @@ this vault's own harness notes grow (`vault-harness.md` beside it is managed).
   - `memory/identity/about-me.md` — facts about the owner.
   - `memory/identity/decision-policy.md` — the axes the owner decides on, and
     the preferences a recommendation is built from.
-  - `memory/notes/` — the individual calls they have settled, and anything else
-    durable an agent learned. One typed note per thing.
+  - the wiki (`memory/wiki/`, a project's `design/`) — the calls they have
+    settled, and anything else durable an agent learned.
   - the target repository's `.claude/rules/` — repo-specific technical rules
     that must fire when a matching file is touched.
 - If a managed file genuinely needs to change, the fix belongs upstream in the

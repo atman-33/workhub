@@ -1,8 +1,8 @@
 # workhub memory engine
 
 Long-term memory for AI agent sessions on a workhub vault: every session's
-Q&A pairs are stored in a vault-local SQLite database, and new sessions get a
-time summary plus past conversations relevant to the current prompt. Fully
+Q&A pairs are stored in a vault-local SQLite database that a session searches
+when it needs to. Fully
 local — no cloud services, no LLM calls. The design follows
 [sui-memory](https://github.com/sakuranjunkie-staff/sui-memory) and
 [kizami](https://github.com/sakuranjunkie-staff/kizami), reimplemented in
@@ -19,11 +19,8 @@ session ends (Stop hook, async)          hooks/memory-capture.mjs
     → ≥30 un-embedded rows? spawn detached `cli.mjs embed-pending --all`
       (lock file serializes runs; embedding = Ruri v3-310m ONNX on CPU)
 
-prompt submitted (UserPromptSubmit hook) hooks/memory-inject.mjs
-    first prompt of the session → time summary + elapsed-days reminder
-    every prompt → hybrid search over the last 7 days
-      FTS5 (trigram) + vector (cosine, computed in JS) → RRF fusion → time decay
-      relevance-gated (cosine distance ≤ 0.65, FTS hits always pass), max 5
+session start (SessionStart hook) hooks/brief.mjs
+    a warning when recording has stopped; nothing otherwise
 ```
 
 Both hooks are silent no-ops until setup has run on the machine, so sessions
@@ -33,8 +30,8 @@ never break on an un-provisioned install.
 
 OpenCode sessions get the same behavior through the vault's
 `.opencode/plugins/memory-plugin.ts` (shipped in `vault-template/`): it
-prepends the `cli.mjs inject` output to each user message (`chat.message`
-hook) and feeds the session's messages to `cli.mjs capture-json` on
+prepends the `cli.mjs brief` warnings, if any, to a session's first prompt
+and feeds the session's messages to `cli.mjs capture-json` on
 `session.idle`. Pairing, noise filtering, search, and embedding all run
 engine-side, so the two agents stay behaviorally aligned. The plugin calls
 the version-stable engine copy that setup installs under
@@ -125,7 +122,7 @@ transcript is deleted or after 14 days.
 
 **A stalled capture says so.** Every attempt updates
 `~/.workhub/memory-engine/capture-state.json`, which `cli.mjs status` reports
-and which adds a warning line to the first injected block of a session. A
+and which adds a warning line at session start. A
 memory that has quietly stopped recording otherwise looks exactly like a
 memory with nothing to say.
 

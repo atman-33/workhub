@@ -248,7 +248,7 @@ export function drainQueue({ openDb, loadChunks, saveChunks }) {
 
 /**
  * One line describing capture health, or "" when everything is fine.
- * Shown by `status` and prepended to a session's first injected block, because
+ * Shown by `status` and at session start, because
  * a memory that has quietly stopped recording is worse than no memory at all.
  */
 export function captureHealthLine() {

@@ -13,34 +13,34 @@ What an agent may decide on its own, and what has to come back to you.
 This note holds the *axes* of a decision, not a log of decisions. Agents read
 it before putting any question to you, and the `secretary` subagent reads it in
 full on every question it gates, so it has to stay short enough that the axes
-below are not buried. Individual calls you settle go to `memory/notes/`
-instead — nobody reads that file front to back; it is grepped when a similar
-question comes up.
+below are not buried. Individual calls you settle go to the wiki as history
+lines instead — nobody reads those front to back; they are grepped when a
+similar question comes up.
 
 **What goes in.** An entry has to pass three tests:
 
-- It is an axis, not a case. The case goes to `memory/notes/` as a
-  `type: decision` note.
+- It is an axis, not a case. The case goes to the wiki as a `[decision]`
+  history line.
 - It does not overlap an entry already here. If it does, merge the two.
 - It says something the model would not do unprompted, and that nothing else —
   a CLAUDE.md, a hook — already enforces.
 
 Each entry opens with a `P-NN` id (`- P-01 …`, or `1. P-04 …` in a numbered
 list): the next unused one, never reused, never renumbered. An agent cites the
-id when a recommendation or a decision note stands on the entry.
+id when a recommendation or a recorded decision stands on the entry.
 
 **Size limit.** 50 entries across all sections, at most 3 lines each. A 51st
 arrives by merging or dropping one, never by appending. There is no quota per
 section and no line count on purpose: a quota decides where a rule lives by
 which box has room, and a line count lets the entries grow while the prose
-around them shrinks. `/kb-lint` and `memory-doctor` report an overrun.
+around them shrinks. `/wiki-lint` and `memory-doctor` report an overrun.
 
 **Unused entries.** Add `axes_since: YYYY-MM-DD` to the frontmatter when you
-start citing ids. Ninety days later `memory-tidy` lists the entries — other
-than `## Always ask`, which is a safety net and is rarely reached exactly
-because it works — that no note in `memory/notes/` or `_ai/comms/` has cited
-since, as candidates for moving down to `memory/notes/`. You decide; nothing is
-removed automatically.
+start citing ids. Ninety days later the entries — other than `## Always ask`,
+which is a safety net and is rarely reached exactly because it works — that
+nothing in the wiki, a `design/` folder or `_ai/comms/` has cited since are
+candidates for moving down to the wiki. You decide; nothing is removed
+automatically.
 
 This note is seeded once and never overwritten by a template sync — edit it
 freely. Delete it and agents fall back to asking you plainly: the hooks stay
@@ -93,9 +93,9 @@ like, so write the leanings, not just the rules.
 ## Promoted rules
 
 Axes that came out of decisions you have already made and now apply beyond the
-case that produced them. Promote an entry from `memory/notes/` once
-the same reasoning has decided a second question, and write the axis rather
-than the case.
+case that produced them. Promote an entry from the wiki once the same
+reasoning has decided a second question, and write the axis rather than the
+case.
 
 <!-- e.g.
      - P-22 Replace an overlapping tool rather than keeping both and drawing the

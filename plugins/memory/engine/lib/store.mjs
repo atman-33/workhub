@@ -1,38 +1,17 @@
-// The `memory/` folder: the record itself.
-//
-// Everything durable lives here as Markdown, in git, readable and fixable by
-// hand. The SQLite database beside it holds verbatim conversation and an index
-// — both derived, both disposable. That split is not tidiness: the index can be
-// rebuilt and the verbatim layer decays, while a promoted fact is the thing
-// that actually makes the next session better and must survive a machine.
+// The `memory/` folder, as far as this engine measures it.
 //
 //   memory/
-//     README.md      the startup router — read every session
-//     identity/      who the owner is and how they decide; read in full, capped
-//     notes/         everything durable and searchable; one typed note per thing
-//     episodes/      where a session stopped; decays
-//     archive/       superseded notes, kept in the graph
-//     .index/        reserved for a derived index over notes/: gitignored,
-//                    rebuildable from the Markdown, and not built yet —
-//                    `searchNotes` scans until the store outgrows it (T-0375)
+//     identity/   who the owner is and how they decide; read in full, capped
+//     wiki/       what agents know; searched with grep, written by skills
+//     sources/    originals taken in
 //
-// The layers split by how something reaches a session, not by what it is
-// about. "Is this a fact or a procedure" has no answer you can rely on at 2am;
-// "is this read every time, or only when searched" always does — and it is the
-// second question that decides whether a layer needs a cap.
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+// The engine reads `identity/` to report its caps and the wiki to count which
+// policy entries are still cited. It writes nothing here: pages belong to the
+// `workhub` plugin's wiki skills, and the database beside the vault holds the
+// verbatim conversation only.
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseFrontmatter, parseNote } from "./note.mjs";
-
-export const LAYERS = ["identity", "notes", "episodes"];
 
 export function memoryRoot(vault) {
   return join(vault, "memory");
@@ -42,164 +21,48 @@ export function layerDir(vault, layer) {
   return join(memoryRoot(vault), layer);
 }
 
-export function archiveDir(vault) {
-  return join(memoryRoot(vault), "archive");
-}
-
 /** Has this vault been given a memory folder yet? */
 export function hasStore(vault) {
   return Boolean(vault) && existsSync(memoryRoot(vault));
 }
 
-/**
- * Every note in a layer, parsed, newest first.
- *
- * Reading the whole layer is affordable because the layers are small by
- * design — `identity/` is capped, and `episodes/` is pruned. A layer that
- * grows past this is a layer that has stopped being promoted from, which the
- * caps are there to catch.
- */
+/** Every note directly in a layer, parsed. Used for `identity/`, which is capped. */
 export function readLayer(vault, layer) {
   const dir = layerDir(vault, layer);
   if (!existsSync(dir)) return [];
   const notes = [];
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".md") || name === "README.md") continue;
-    const path = join(dir, name);
     try {
-      const note = parseNote(readFileSync(path, "utf8"));
-      notes.push({ ...note, path, slug: basename(name, ".md"), mtime: statSync(path).mtimeMs });
+      const note = parseNote(readFileSync(join(dir, name), "utf8"));
+      notes.push({ ...note, slug: basename(name, ".md") });
     } catch {
       // An unreadable note is reported by `doctor`, not thrown from a read.
     }
   }
-  return notes.sort((a, b) => b.mtime - a.mtime);
+  return notes;
 }
 
-/**
- * Notes matching a structured query — the briefing's only way of asking.
- *
- * Structured, not fuzzy, on purpose: a briefing wants *the* open decisions and
- * *the* live threads, not the notes that came out nearest in a vector space.
- * Similarity search is for an open question, and lives in the retriever.
- *
- * @param {object} where e.g. `{ type: "decision", status: "open" }`
- */
-export function query(vault, layers, where = {}) {
-  const wanted = Object.entries(where);
-  const found = [];
-  for (const layer of layers) {
-    for (const note of readLayer(vault, layer)) {
-      const ok = wanted.every(([key, value]) => {
-        const actual = note.frontmatter?.[key];
-        if (Array.isArray(value)) return value.includes(String(actual ?? ""));
-        return String(actual ?? "") === String(value);
-      });
-      if (ok) found.push({ ...note, layer });
-    }
-  }
-  return found.sort((a, b) => b.mtime - a.mtime);
+/** Markdown files under a folder, at any depth. */
+function markdownUnder(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return markdownUnder(path);
+    return entry.name.endsWith(".md") && entry.name !== "README.md" ? [path] : [];
+  });
 }
 
-// Statuses a search leaves out unless asked for by name: a superseded note is
-// kept for the record and the graph, but answering from it is answering with
-// a call the owner has since reversed.
-const HIDDEN_STATUSES = ["superseded"];
-
-/**
- * The one way to search the store — structured and free-text in a single call.
- * Covers `notes/` and `episodes/`: a settled decision lives in the first, where
- * a session stopped (`type: session`) in the second, and "where did we get to"
- * is as much a recall question as "what did we decide".
- *
- * Frontmatter filters narrow first (`type`, `status`), then every term must
- * appear in the title or the body. Ranked by how many terms hit the title,
- * then by recency. A text scan, on purpose, for now: at a few hundred notes it
- * is fast and exact, and it needs nothing kept in sync. When the store outgrows
- * it (`NOTES_INDEX_THRESHOLD`, reported by `doctor`), the scan is replaced by a
- * derived index behind this same signature, and nothing that calls it changes.
- *
- * @param {object} [options]
- * @param {string} [options.text]    whitespace-separated terms, all required
- * @param {string} [options.type]    frontmatter `type`
- * @param {string} [options.status]  frontmatter `status`; naming a hidden one
- *                                   (`superseded`) is how you ask for it
- * @param {boolean} [options.all]    include hidden statuses
- * @param {boolean} [options.archive] search `archive/` as well
- */
-export function searchNotes(vault, { text = "", type, status, all = false, archive = false } = {}) {
-  const terms = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const layers = archive ? ["notes", "episodes", "archive"] : ["notes", "episodes"];
-  const found = [];
-  for (const layer of layers) {
-    for (const note of readLayer(vault, layer)) {
-      const fm = note.frontmatter ?? {};
-      if (type && String(fm.type ?? "") !== type) continue;
-      if (status && String(fm.status ?? "") !== status) continue;
-      if (!status && !all && HIDDEN_STATUSES.includes(String(fm.status ?? ""))) continue;
-
-      const title = String(fm.title ?? note.slug).toLowerCase();
-      const body = note.body.toLowerCase();
-      if (!terms.every((term) => title.includes(term) || body.includes(term))) continue;
-      const titleHits = terms.filter((term) => title.includes(term)).length;
-      found.push({ ...note, layer, titleHits });
-    }
-  }
-  return found.sort((a, b) => b.titleHits - a.titleHits || b.mtime - a.mtime);
-}
-
-function slugify(title) {
-  const slug = String(title)
-    .trim()
-    .toLowerCase()
-    // Keep Japanese: this vault's notes are routinely titled in it, and
-    // stripping to ASCII would leave every one of them called "note".
-    .replace(/[^\p{Letter}\p{Number}]+/gu, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || "note";
-}
-
-/** Where a note with this title and thread key lives. */
-export function notePath(vault, layer, title, threadKey = "") {
-  const name = threadKey ? `${threadKey}-${slugify(title)}` : slugify(title);
-  return join(layerDir(vault, layer), `${name}.md`);
-}
-
-/**
- * Find the note a thread already wrote, if it wrote one.
- *
- * A thread gets one note, rewritten — not a pile of appends. The key comes
- * from the session id the harness already exports, which is also what the
- * task marker is filed under, so the two agree without being told.
- */
-export function findByThread(vault, layer, threadKey) {
-  if (!threadKey) return null;
-  return readLayer(vault, layer).find((n) => n.frontmatter?.thread === threadKey) ?? null;
-}
-
-/** Write a note, creating the layer if it is not there yet. Returns the path. */
-export function writeNote(vault, layer, path, contents) {
-  mkdirSync(layerDir(vault, layer), { recursive: true });
-  writeFileSync(path, contents.endsWith("\n") ? contents : `${contents}\n`, "utf8");
-  return path;
-}
-
-/**
- * Move a note out of the active layers.
- *
- * Archive, never delete: a deleted note takes its observations and its links
- * out of the graph with it, and the links break silently on the other side.
- * A move is reversible, which is why it needs no permission.
- */
-export function archiveNote(vault, path) {
-  const dir = archiveDir(vault);
-  mkdirSync(dir, { recursive: true });
-  let target = join(dir, basename(path));
-  if (existsSync(target)) {
-    target = join(dir, `${basename(path, ".md")}-${Date.now()}.md`);
-  }
-  renameSync(path, target);
-  return target;
+/** The wiki: `memory/wiki/` and every project's `design/`. */
+export function wikiPages(vault) {
+  const projects = join(vault, "projects");
+  const designs = existsSync(projects)
+    ? readdirSync(projects).flatMap((name) => markdownUnder(join(projects, name, "design")))
+    : [];
+  const wiki = markdownUnder(layerDir(vault, "wiki")).filter(
+    (path) => !["SCHEMA.md", "log.md"].includes(basename(path)),
+  );
+  return [...wiki, ...designs];
 }
 
 /**
@@ -213,7 +76,6 @@ export function archiveNote(vault, path) {
 export const CAPS = {
   identityNoteLines: 120,
   identityNotes: 8,
-  episodes: 60,
   // The decision policy's own limit, and the only one it has: a count of its
   // entries across every section, not lines and not a quota per section. A
   // per-section quota makes a rule's home depend on which box has room rather
@@ -228,23 +90,15 @@ export const CAPS = {
 
 /**
  * How long an axis may go uncited before `axes` reports it as a candidate for
- * moving down to notes/. Measured from `axes_since` in the policy's
+ * moving out of the policy. Measured from `axes_since` in the policy's
  * frontmatter, so nothing is reported before a full window of citations exists.
  */
 export const AXIS_UNUSED_DAYS = 90;
 
 /**
- * When `notes` search should stop being a text scan. Not a cap — notes/ has
- * none — but the point where keyword matching starts missing paraphrases often
- * enough to matter, and a derived index under `memory/.index/` earns its
- * upkeep. The search entry point stays the same either way (T-0375).
- */
-export const NOTES_INDEX_THRESHOLD = 500;
-
-/**
  * The decision policy as entries: one top-level `- ` or `1. ` item each, from
  * every `## ` section, continuation lines included. `id` is the `P-NN` the
- * entry opens with, or null — it is how a recommendation or a decision note
+ * entry opens with, or null — it is how a recommendation or a history line
  * cites the axis it stood on (T-0458).
  */
 export function policyEntries(policyText) {
@@ -274,7 +128,7 @@ export function policyEntries(policyText) {
   return entries;
 }
 
-// A case written into the policy instead of into notes/: a dated line that
+// A case written into the policy instead of into the wiki: a dated line that
 // names a task, or one that carries the `(from: …)` of the old decision log.
 const CASE_LINE = /^- \d{4}-\d{2}-\d{2} .*\bT-\d{4}\b|\(from:/;
 
@@ -297,7 +151,7 @@ function policyFindings(vault) {
       findings.push({
         cap: `policy entry ${entry.id ?? "(no id)"}`,
         detail: `${entry.lines.length} lines (cap ${CAPS.policyEntryLines}): ${entry.lines[0].slice(0, 40)}…`,
-        fix: "state the axis, not the case — the case belongs in notes/",
+        fix: "state the axis, not the case — the case belongs on a wiki page",
       });
     }
   }
@@ -322,7 +176,7 @@ function policyFindings(vault) {
     findings.push({
       cap: "policy cases",
       detail: `${cases.length} line(s) read as individual cases: ${cases[0].slice(0, 40)}…`,
-      fix: "move each case to a `type: decision` note in notes/ — the policy holds axes only",
+      fix: "move each case to a `## History` line on a wiki page — the policy holds axes only",
     });
   }
   return findings;
@@ -334,26 +188,12 @@ export function capFindings(vault) {
 
   findings.push(...policyFindings(vault));
 
-  // A count, not a read: parsing hundreds of notes just to measure the layer
-  // is the very cost this finding warns about.
-  const notesDir = layerDir(vault, "notes");
-  const noteCount = existsSync(notesDir)
-    ? readdirSync(notesDir).filter((name) => name.endsWith(".md") && name !== "README.md").length
-    : 0;
-  if (noteCount > NOTES_INDEX_THRESHOLD) {
-    findings.push({
-      cap: "notes search",
-      detail: `${noteCount} notes (threshold ${NOTES_INDEX_THRESHOLD})`,
-      fix: "time to back `cli.mjs notes` with a derived index under memory/.index/ — callers stay as they are",
-    });
-  }
-
   const identity = readLayer(vault, "identity");
   if (identity.length > CAPS.identityNotes) {
     findings.push({
       cap: "identity notes",
       detail: `${identity.length} notes (cap ${CAPS.identityNotes})`,
-      fix: "merge two, or move one down to notes/ — identity is read in full every session",
+      fix: "merge two, or move one to a wiki page — identity is read in full every session",
     });
   }
   for (const note of identity) {
@@ -364,32 +204,39 @@ export function capFindings(vault) {
       findings.push({
         cap: `identity/${note.slug}`,
         detail: `${lines} lines (cap ${CAPS.identityNoteLines})`,
-        fix: "split the cases out into notes/ and keep only the axes here",
+        fix: "split the cases out onto wiki pages and keep only the axes here",
       });
     }
   }
 
-  const episodes = readLayer(vault, "episodes");
-  if (episodes.length > CAPS.episodes) {
-    findings.push({
-      cap: "episodes",
-      detail: `${episodes.length} notes (cap ${CAPS.episodes})`,
-      fix: "run the memory-reflect skill — promote what still matters, archive the rest",
-    });
-  }
   return findings;
 }
 
 const DAY_MS = 86400000;
 
-/** When a note happened: its own date field, else the file's mtime. */
-function dateOfNote(text, path) {
+/**
+ * The `P-NN` ids a file cites since `from`. A line that opens with a date (a
+ * `## History` line) is dated by itself; anything else by the note's own date
+ * field, or the file's mtime.
+ */
+function citationsSince(path, from) {
+  const text = readFileSync(path, "utf8");
   const { frontmatter } = parseFrontmatter(text);
-  for (const key of ["decided", "created", "updated"]) {
+  let fileDate = statSync(path).mtimeMs;
+  for (const key of ["decided", "updated", "created"]) {
     const t = Date.parse(String(frontmatter[key] ?? ""));
-    if (!Number.isNaN(t)) return t;
+    if (!Number.isNaN(t)) {
+      fileDate = t;
+      break;
+    }
   }
-  return statSync(path).mtimeMs;
+  const ids = new Set();
+  for (const line of text.split(/\r?\n/)) {
+    const dated = Date.parse(/^\s*- (\d{4}-\d{2}-\d{2})\b/.exec(line)?.[1] ?? "");
+    if ((Number.isNaN(dated) ? fileDate : dated) < from) continue;
+    for (const id of line.match(/\bP-\d+\b/g) ?? []) ids.add(id);
+  }
+  return ids;
 }
 
 /**
@@ -397,10 +244,10 @@ function dateOfNote(text, path) {
  *
  * A cap is a number nobody measured; use is a measurement. An axis that no
  * recommendation, decision or question has stood on for a season is one the
- * owner can move down to notes/. `## Always ask` is left out on purpose: a
+ * owner can move out of the policy. `## Always ask` is left out on purpose: a
  * safety entry is rarely reached exactly because it works.
  *
- * Citations are `P-NN` in `memory/notes/` and `_ai/comms/`, dated by the note.
+ * Citations are `P-NN` in the wiki and `_ai/comms/`, counted once per file.
  * Nothing is reported until `axes_since` is a full window old, or an empty
  * record would read as "nothing is used".
  *
@@ -422,15 +269,8 @@ export function axisUsage(vault, { now = Date.now(), days = AXIS_UNUSED_DAYS } =
   }
 
   const cited = {};
-  for (const dir of [layerDir(vault, "notes"), join(vault, "_ai", "comms")]) {
-    if (!existsSync(dir)) continue;
-    for (const name of readdirSync(dir)) {
-      if (!name.endsWith(".md") || name === "README.md") continue;
-      const file = join(dir, name);
-      const raw = readFileSync(file, "utf8");
-      if (dateOfNote(raw, file) < now - days * DAY_MS) continue;
-      for (const id of new Set(raw.match(/\bP-\d+\b/g) ?? [])) cited[id] = (cited[id] ?? 0) + 1;
-    }
+  for (const file of [...wikiPages(vault), ...markdownUnder(join(vault, "_ai", "comms"))]) {
+    for (const id of citationsSince(file, now - days * DAY_MS)) cited[id] = (cited[id] ?? 0) + 1;
   }
 
   const unused = policyEntries(text)

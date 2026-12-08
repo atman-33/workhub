@@ -1,34 +1,79 @@
 ---
-name: kb-ingest
-description: Ingest documents from the workhub vault inbox into the knowledge base. Classifies notes into projects/knowledge/archive, proposes tasks for actionable items, links, and indexes. Use when new notes land in inbox/ or a path needs filing.
-argument-hint: "[file-or-folder-path]"
+name: wiki-ingest
+description: Take material into the workhub vault - an external document (URL, PDF, article, someone else's file) is saved to memory/sources/ and folded into the wiki, and the owner's own notes from inbox/ are filed into projects/knowledge/archive. Use when the user hands over a source to learn from, or when notes land in inbox/ or a path needs filing.
+argument-hint: "[url-file-or-folder]"
 ---
 
-# KB Ingest — Inbox Intake + Classification + Linking
+# wiki-ingest — take material in
 
-Process new documents into the workhub vault. Reads content, classifies into
-the right zone, plans a folder-first destination and canonical filename,
-generates metadata, creates wikilinks, updates related documents, maintains
-indexes — and proposes tasks for actionable items.
+Ingest is one of the wiki's three operations (with `wiki-query` and
+`wiki-lint`). Read `memory/wiki/SCHEMA.md` before writing a page: it has the
+page format, where a fact goes and what stays out.
 
-## Vault zones (classification targets)
+## First: whose material is it
+
+Decide this per item, because it settles where the item goes.
+
+| The item is | Examples | Path |
+|---|---|---|
+| **A source**: written elsewhere, kept to learn from | a URL, a PDF, an article, a paper, a manual, a clipping, someone else's document | [Source path](#source-path) |
+| **The owner's own note** | an idea, a meeting memo, a diary-like record, their reference material | [Filing path](#filing-path) |
+
+The owner's own material is filed where it belongs and stays theirs: nothing of
+it is copied or summarized into the wiki. When the owner asks to put a point
+from their note on record, write that point only. When an item is not clearly
+one or the other, ask.
+
+When their note holds knowledge wider than one project (an environment trap, how
+to use a tool) and a wiki page covers that subject, add one link to the filed
+note under that page's `## Related`, and nothing else, so a grep still leads
+there.
+
+## Source path
+
+1. **Save the original** as `memory/sources/YYYY-MM-DD-<slug>.<ext>`. It is
+   written once and not edited afterwards.
+   - A file (inbox note, PDF, image): move or copy it as it is.
+   - A URL: save the fetched text, under frontmatter `title`, `source: <url>`,
+     `fetched: YYYY-MM-DD`. Say so when only part of the page could be read.
+   - A newer version of a source is a new file; the old one stays.
+2. **Search the wiki** for every subject the source touches: `summary:`,
+   `tags:`, titles and bodies in `memory/wiki/`, and the `design/` and
+   `dev-notes/` of a project it concerns. Try two or three wordings, in each language the vault uses.
+3. **Update the page that covers the subject.** Create a page only when none
+   does. One source often touches several pages.
+   - Rewrite `## Current understanding` for what changed, and add a
+     `## History` line naming the source file.
+   - Edit the lines that change; leave the rest of the page as it is.
+   - Where the source disagrees with the page, write both and say which is
+     unverified. Do not silently replace one with the other.
+   - A claim you have not checked is `[hypothesis]`.
+4. **Link** the pages under `## Related`.
+5. **Log** in `memory/wiki/log.md` (below).
+
+Report the source file and each page created or updated.
+
+## Filing path
+
+The rest of this document: it moves the owner's note to its home.
 
 | Zone | Contents |
 |------|----------|
-| `inbox/` | raw input landing zone — the default ingest source |
-| `projects/NNNN-<name>/` | notes tied to an active project — file into the owning backlog item's folder (`backlog/B-NNN-*/`, `NNN-` numbering), project-wide design (what the project builds and how it behaves) into `design/`, how the project is developed into `dev-notes/` |
-| `knowledge/<topic>/` | durable reference knowledge, organized by topic |
+| `inbox/` | raw input landing zone, the default ingest source |
+| `projects/NNNN-<name>/` | notes tied to an active project: the owning backlog item's folder (`backlog/B-NNN-*/`, `NNN-` numbering), project-wide design (what the project builds and how it behaves) into `design/`, how the project is developed into `dev-notes/` |
+| `knowledge/<topic>/` | the owner's reference material, by topic |
 | `archive/` | completed, historical, or inactive material |
-| `journal/` | daily/weekly notes — **never an ingest target or source** |
-| `tasks/` | task board — actionable items become tasks (see TASK step) |
+| `journal/` | daily/weekly notes, **never an ingest target or source** |
+| `tasks/` | task board: actionable items become tasks (see TASK step) |
 
 ## Usage
 
 ```
-/kb-ingest                      # Process all eligible files in inbox/
-/kb-ingest path/to/file.md      # Process a specific file
-/kb-ingest path/to/folder/      # Process all eligible .md files in a folder
-/kb-ingest --unattended [--stale-days N] [--exclude <dir>,...]
+/wiki-ingest <url>                # Take in a source
+/wiki-ingest                      # Process all eligible files in inbox/
+/wiki-ingest path/to/file.md      # Process a specific file
+/wiki-ingest path/to/folder/      # Process all eligible .md files in a folder
+/wiki-ingest --unattended [--stale-days N] [--exclude <dir>,...]
                                 # Headless mode for scheduled/automated runs:
                                 # only stale files, auto-file the unambiguous,
                                 # log the rest as pending-review (see below)
@@ -59,7 +104,7 @@ For each document to ingest:
 |--------|---------------|
 | Belongs to a registered project (see `.claude/project-context.json`) or an existing `projects/NNNN-<name>/` | `projects/NNNN-<name>/` |
 | Actionable: todo, request, bug report, concrete idea to implement | propose a **task** (see step 3-T) — the note itself still gets filed |
-| Tutorial, how-to, reference, research result, collected info | `knowledge/<topic>/` |
+| The owner's own how-to, reference or collected notes | `knowledge/<topic>/` |
 | Ongoing life/work domain knowledge with no end date | `knowledge/<topic>/` |
 | Completed, historical, inactive | `archive/` |
 | Diary-like daily record | suggest `journal/` but ask user |
@@ -149,9 +194,12 @@ For each strongly related document (max 3):
 - Maintain sort order within the index
 
 ### 10. LOG
-Append to `_ai/logs/kb-log.md`:
+Append one entry at the end of `memory/wiki/log.md`, in the format of
+`SCHEMA.md`:
+
 ```
-[2026-04-05] ingest | Document Title | → knowledge/infra/ | updated 2 docs | task T-0043 created
+## [2026-04-05] ingest | Document Title
+Filed to knowledge/infra/, updated 2 notes, created task T-0043.
 ```
 
 ## Placement and Naming Rules
@@ -211,159 +259,13 @@ When processing multiple files (inbox/ or a folder):
 6. Update indexes once at end (not per-file)
 7. Single batch log entry
 
+Sources in a batch take the source path one by one; show them in the plan with
+their `memory/sources/` names.
+
 ## Unattended Mode
 
-`--unattended` runs the ingest headless for scheduled/automated maintenance
-(the workhub app's vault-tidy routine launches it this way). There is no human
-in the loop, so the interactive confirmation steps cannot be used: instead of
-asking, this mode **auto-processes only what is unambiguous and safe, and
-defers everything else to a review task** on the board (plus a machine-readable
-pending list), so deferred items are visible and instructable instead of
-sitting silently in the log.
-
-Arguments:
-
-| Argument | Effect |
-|----------|--------|
-| `--unattended` | Enable headless mode (no prompts; defer instead of asking) |
-| `--stale-days N` | Only consider inbox files whose mtime is ≥ N days old (default 7) |
-| `--exclude <dir>,...` | Skip these inbox subfolders entirely (default `_wip`) |
-
-### Selection
-
-1. Scan `inbox/` for `.md` files, then drop:
-   - `inbox/**/README.md` (structural notes — always excluded)
-   - anything under an excluded subfolder (`inbox/<dir>/**` for each `--exclude`
-     entry; default `inbox/_wip/`) — this is the user's "not ready to file yet"
-     holding area
-   - files whose mtime is newer than `--stale-days` days ago (still being edited)
-   - files already listed in `_ai/state/tidy-pending.json` whose mtime is older
-     than that JSON file's own mtime — they were deferred on a previous run and
-     nothing changed since, so re-classifying them would only burn tokens. A
-     pending file the user has edited *after* the last deferral is a candidate
-     again (it may now be classifiable).
-2. The remaining files are the unattended candidates.
-
-### Auto-file vs. defer
-
-For each candidate, run the normal READ → ANALYZE → PLAN classification, then:
-
-- **Auto-file** only when ALL of these hold: classification confidence is high,
-  a single existing target container clearly fits, no new subdirectory is
-  needed, and no rename is needed (or the filename is clearly temporary/
-  low-information per the canonicalization rules). Perform the MOVE →
-  FRONTMATTER → WIKILINK → BACKLINK → INDEX steps as usual.
-- **Defer (do not move)** and record a `pending-review` entry in the log when
-  any of these is true: confidence is low, multiple containers are plausible, a
-  new subdirectory would be required, a rename needs human judgement, or an
-  existing `design/` note already covers the subject (a merge). Never
-  create folders and never rename ambiguous files unattended — these need a
-  human. Leave the file in place and route it through the review task below.
-  (The **review task is the one exception** to the no-tasks-unattended rule;
-  never create any other task unattended.)
-
-### Deferred items → pending list + review task
-
-When this run ends with one or more deferred items (and also to clean up after
-previous runs), do both of the following:
-
-**1. Maintain `_ai/state/tidy-pending.json`** (renamed from `_ai/memory/` in
-T-0390; as of T-0392 always write it at the new path — a vault that has not
-run the vault-upgrade migration still has its old list stranded under
-`_ai/memory/tidy-pending.json`, which the app's notice covers) — the
-machine-readable pending list the workhub app's pre-check reads to avoid
-re-launching the agent for files a human still has to look at.
-Rewrite the whole file each run:
-
-```json
-{
-  "task": "T-0061",
-  "updated": "2026-07-19T21:00:00+09:00",
-  "files": [
-    {
-      "path": "inbox/random idea.md",
-      "reason": "low confidence (2 plausible containers)",
-      "proposal": "knowledge/product-ideas/ (new folder) or projects/workhub/"
-    }
-  ]
-}
-```
-
-- `path` is vault-relative with forward slashes.
-- Carry over still-unresolved entries from the previous file, **dropping any
-  whose file no longer exists at that path** (the human resolved it).
-- If nothing is pending anymore, write `"files": []` (keep the file).
-
-**2. Create or update the single review task.** Deferred items must surface on
-the task board where the human can see them, edit the proposals, and hand the
-task to an agent — not only in a log nobody reads.
-
-- Look in `_ai/index/tasks.json` for an existing open review task: tag
-  `#tidy-review` with status `inbox`, `todo`, or `doing`. If the index is
-  missing or stale, fall back to scanning `tasks/*.md` frontmatter.
-- **If one exists**, update it: refresh the checklist in `## Description` to
-  match the current pending list (add new items, drop resolved ones) and bump
-  `updated`. Do not touch other frontmatter or the `## Results` section.
-- **If none exists**, create `tasks/T-#### Vault tidy - review deferred inbox items.md`
-  from `templates/task.md`, taking the next free `T-####` id from
-  `_ai/index/tasks.json` (the app is the id authority — if the index is
-  missing, skip task creation, log the fact, and leave the pending list as the
-  only record). Frontmatter: `status: inbox`, `assignee: me`,
-  `priority: low`, `tags: [tidy-review]`, today's `created`/`updated`.
-- `## Description` format — one block per deferred file so the human can edit
-  the plan in place, then assign the task to an agent to execute it:
-
-  ```markdown
-  Unattended vault tidy deferred these inbox files. For each item, edit the
-  plan as needed, delete items to leave alone, then assign this task to an
-  agent — it will execute the remaining plans (creating approved folders /
-  renames), update the indexes, and clear `_ai/state/tidy-pending.json`.
-
-  ### inbox/random idea.md
-  - reason deferred: low confidence (2 plausible containers)
-  - proposed target: knowledge/product-ideas/ (new folder)
-  - alternative: projects/workhub/
-  - rename: none
-  ```
-
-- **Language** — write the review task's title and `## Description` prose in the
-  language the caller's prompt asks for (the workhub app passes its **Task file
-  language** setting into the unattended tidy prompt); with no such
-  instruction, write them in English. This covers those two parts only:
-  frontmatter values, `_ai/state/tidy-pending.json`, and the `kb-log.md`
-  entries stay in English, and vault-relative paths are quoted verbatim.
-- An agent later executing this task treats each surviving block as an
-  **approved** plan: perform MOVE → FRONTMATTER → WIKILINK → BACKLINK → INDEX
-  for it (folder creation and renames listed in the block are pre-approved by
-  the human's edit), remove its entry from `tidy-pending.json`, and log
-  normally.
-
-### Log rotation
-
-Before appending, check `_ai/logs/kb-log.md`: if its existing entries are from
-a previous year, rename it to `_ai/logs/kb-log-<that-year>.md` (append to that
-file if it already exists) and start a fresh `kb-log.md`. This keeps the live
-log — which agents read and append to constantly — bounded to one year.
-
-### Logging
-
-Append per-file lines to `_ai/logs/kb-log.md` as usual for auto-filed items,
-and a `pending-review` line for each deferred item with the reason, e.g.:
-
-```
-[2026-07-19] ingest (unattended) | Deploy notes | → knowledge/infra/ | auto-filed
-[2026-07-19] ingest (unattended) | random idea | pending-review: low confidence (2 plausible containers)
-```
-
-Finish with one summary line so the caller can report counts without re-reading
-the log:
-
-```
-[2026-07-19] ingest (unattended) | summary | auto-filed N, pending-review M, skipped-fresh K | review task T-####
-```
-
-(Omit the `review task` segment when nothing is pending and no open review
-task exists.)
+`--unattended` is the headless run of the app's vault-tidy routine. Read
+[unattended.md](unattended.md), beside this file, and follow it.
 
 ## Obsidian CLI Integration
 
@@ -379,6 +281,7 @@ frontmatter for existing tags/links.
 ## Safety Rules
 
 - **Never delete** the original file — move only
+- **Never edit** a file under `memory/sources/` once it is saved
 - **Never ingest from or into** `journal/`, `tasks/`, `templates/`, `_ai/`, or `attachments/`
 - **Folder-first is the default** for new ingest in projects, knowledge, and archive
 - **Never ingest** `inbox/**/README.md` during default scans or batch processing
@@ -391,6 +294,6 @@ frontmatter for existing tags/links.
 - **Verify every destination** before moving: confirm the target folder exists; never move into an assumed path (T-0077)
 - **Ask user** when classification confidence is low or multiple containers are plausible
 - **Do not reorganize** existing notes into folders unless the user asks for cleanup
-- **Never modify** source document content beyond frontmatter and summary
+- **When filing, never modify** the note's content beyond frontmatter and summary
 - **Preserve** all existing wikilinks and formatting
 - Perform rename/move decisions **before** generating new links, backlinks, or index entries

@@ -59,8 +59,8 @@ Two consequences worth keeping in mind before changing any of them:
 settings flag:
 
 - **owner-identity** — read `memory/identity/decision-policy.md`, never put a
-  bare choice to the owner, write settled answers back as typed notes under
-  `memory/notes/`
+  bare choice to the owner, write settled answers back as `[decision]` history
+  lines on the wiki page covering the subject
   (or the policy's `## Preferences` / `## Promoted rules` when the answer is a
   standing leaning or an axis that has now decided twice). The policy is read in
   full and capped at 12 promoted rules for that reason; the log is only grepped

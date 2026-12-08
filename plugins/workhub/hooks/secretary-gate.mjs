@@ -9,7 +9,6 @@ import { existsSync } from "node:fs";
 import {
   readPayload,
   resolveDecisionPolicy,
-  resolveNotesDir,
   resolveVault,
   secretaryEnabled,
 } from "./lib.mjs";
@@ -47,8 +46,8 @@ console.log(
       permissionDecisionReason:
         "workhub secretary: consult the `secretary` subagent before asking the owner " +
         "(Agent tool, subagent_type \"secretary\"; pass the question, the options and the task context). " +
-        `If it answers DECIDE, act on it and record it as a \`type: decision\` note ` +
-        `(\`decided_by: secretary\`) under \`${resolveNotesDir(vault)}\` ` +
+        `If it answers DECIDE, act on it and record it as a \`[decision]\` history line ` +
+        `(\`decided_by: secretary\`) on the wiki page covering the subject ` +
         "instead of asking. If it answers ESCALATE, file the question with " +
         "`scripts/comms-cli.mjs ask` and mark the task blocked — the owner answers it in the workhub app. " +
         "Ask here only when the secretary is unavailable.",

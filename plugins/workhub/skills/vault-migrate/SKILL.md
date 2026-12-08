@@ -44,10 +44,10 @@ Build a mapping table. Defaults by scheme:
 | Active project folders (incl. per-project inbox subtrees) | `projects/NNNN-<kebab-name>/` |
 | Ongoing-domain / reference folders (PARA Areas + Resources) | `knowledge/<kebab-topic>/` (translate topic names to English kebab-case) |
 | Archive folders | `archive/<kebab-name>/` |
-| Unclassified capture folders | `inbox/` (keep subfolders; `/kb-ingest` classifies later) |
+| Unclassified capture folders | `inbox/` (keep subfolders; `/wiki-ingest` classifies later) |
 | Daily/weekly notes | `journal/` |
 | Attachments, Excalidraw, canvases | `attachments/` (excalidraw in a subfolder) |
-| KB activity log | append to `_ai/logs/kb-log.md` |
+| KB activity log | append to `memory/wiki/log.md` |
 | Reusable note templates | `templates/` (skip ones the vault already has) |
 
 Always **skip**: the source's `CLAUDE.md`/`AGENTS.md`/READMEs, `Home.md`,
@@ -99,7 +99,7 @@ the mapping with user approval) and re-run — never hand-wave a nonzero count.
 - Update `projects/_index.md`, `knowledge/_index.md`, `archive/_index.md`
   with one line per migrated container (plain `folder/` code spans — wikilinks
   cannot target folders).
-- Append a `migrate` entry to `_ai/logs/kb-log.md` summarizing the mapping.
+- Append a `migrate` entry to `memory/wiki/log.md` summarizing the mapping.
 - Adjust `.obsidian/` in the destination if unset: `daily-notes.json` folder →
   `journal/`, `app.json` `attachmentFolderPath` → `attachments/`,
   `newFileFolderPath` → `inbox/`. Never copy the source's community plugins or
@@ -107,6 +107,6 @@ the mapping with user approval) and re-run — never hand-wave a nonzero count.
 - Write `MIGRATED.md` at the source root: migration date, the mapping table,
   and "new notes go to the workhub vault".
 - Report the user's remaining actions: sensitive-file decisions, community
-  plugins to install by hand, and `/kb-ingest` for whatever landed in `inbox/`.
+  plugins to install by hand, and `/wiki-ingest` for whatever landed in `inbox/`.
 
 **Done when:** the report ends with the remaining-actions list.

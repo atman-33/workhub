@@ -564,28 +564,28 @@ pub fn build_tidy_prompt(stale_days: u32, exclude: &[String], language: &str) ->
     // Language clause (T-0085): an unattended run creates/updates the
     // `#tidy-review` task, and its prose used to be English regardless of the
     // Language setting. Scoped to the human-facing prose only —
-    // frontmatter values, naming conventions, the pending list and the KB log
+    // frontmatter values, naming conventions, the pending list and the wiki log
     // stay English so they remain greppable and convention-consistent.
     if is_ja(language) {
         return format!(
             "vault の整理を、非対話で無人実行してください。\
-手順 1: kb-ingest スキルを無人モードで実行します — `/kb-ingest --unattended --stale-days {stale_days}{exclude_arg}`。\
-迷わず安全に振り分けられるものだけを処理し、人の判断が要るもの（新規フォルダ、リネーム、確信度が低いもの）はその場に残して、kb-ingest の保留フローに回します。つまり `_ai/state/tidy-pending.json` に記録し、ボード上の `#tidy-review` タスクを 1 つだけ作成または更新して、人が提案を確認できるようにします。\
+手順 1: wiki-ingest スキルを無人モードで実行します — `/wiki-ingest --unattended --stale-days {stale_days}{exclude_arg}`。\
+迷わず安全に振り分けられるものだけを処理し、人の判断が要るもの（新規フォルダ、リネーム、確信度が低いもの）はその場に残して、wiki-ingest の保留フローに回します。つまり `_ai/state/tidy-pending.json` に記録し、ボード上の `#tidy-review` タスクを 1 つだけ作成または更新して、人が提案を確認できるようにします。\
 手順 2: アーカイブゾーンの kb-index スキルを実行します — `/kb-index --zone tasks-archive`。\
-手順 3: 自動で振り分けた件数、レビュー待ちに残した件数（レビュータスクの ID があればそれも）、アーカイブの索引が変わったかどうかを書いた要約を 1 行、`_ai/logs/kb-log.md` に追記します。\
-途中で確認を求めないでください。作成または更新するタスクファイルのタイトルと `## Description` は日本語で書いてください。対象はその部分だけで、frontmatter の値、フォルダとファイルの命名規則、`_ai/state/tidy-pending.json`、`_ai/logs/kb-log.md` の記録は英語のままにします。"
+手順 3: 自動で振り分けた件数、レビュー待ちに残した件数（レビュータスクの ID があればそれも）、アーカイブの索引が変わったかどうかの要約を、手順 1 で `memory/wiki/log.md` に書いた項目に 1 行足します。\
+途中で確認を求めないでください。作成または更新するタスクファイルのタイトルと `## Description` は日本語で書いてください。対象はその部分だけで、frontmatter の値、フォルダとファイルの命名規則、`_ai/state/tidy-pending.json`、`memory/wiki/log.md` の記録は英語のままにします。"
         );
     }
     let language_note = format!(
-        " Write the title and `## Description` of any task file you create or update in {}. That applies to those parts only — frontmatter values, folder and file naming conventions, `_ai/state/tidy-pending.json`, and the `_ai/logs/kb-log.md` entries stay in English.",
+        " Write the title and `## Description` of any task file you create or update in {}. That applies to those parts only — frontmatter values, folder and file naming conventions, `_ai/state/tidy-pending.json`, and the `memory/wiki/log.md` entries stay in English.",
         language_name(language)
     );
     format!(
         "Perform unattended vault maintenance, non-interactively. \
-Step 1: run the kb-ingest skill in unattended mode — `/kb-ingest --unattended --stale-days {stale_days}{exclude_arg}`. \
-File only what is unambiguous and safe; everything that needs human judgement (new folder, rename, low confidence) stays in place and goes through the kb-ingest deferred-items flow: record it in `_ai/state/tidy-pending.json` and create-or-update the single `#tidy-review` task on the board so the human can review the proposed plans. \
+Step 1: run the wiki-ingest skill in unattended mode — `/wiki-ingest --unattended --stale-days {stale_days}{exclude_arg}`. \
+File only what is unambiguous and safe; everything that needs human judgement (new folder, rename, low confidence) stays in place and goes through the wiki-ingest deferred-items flow: record it in `_ai/state/tidy-pending.json` and create-or-update the single `#tidy-review` task on the board so the human can review the proposed plans. \
 Step 2: run the kb-index skill for the archive zone — `/kb-index --zone tasks-archive`. \
-Step 3: append one summary line to `_ai/logs/kb-log.md` stating how many files were auto-filed, how many were left pending-review (with the review task id, if any), and whether the archive index changed. \
+Step 3: add one summary line to the entry step 1 wrote in `memory/wiki/log.md`, stating how many files were auto-filed, how many were left pending-review (with the review task id, if any), and whether the archive index changed. \
 Do not ask for confirmation at any point.{language_note}"
     )
 }
@@ -1700,7 +1700,7 @@ opencode-go/kimi-k2.7-code
     fn tidy_prompt_language_clause_says_japanese_when_set() {
         let prompt = build_tidy_prompt(7, &[], "ja");
         assert!(prompt.contains("`## Description` は日本語で書いてください"));
-        assert!(prompt.contains("/kb-ingest --unattended --stale-days 7"));
+        assert!(prompt.contains("/wiki-ingest --unattended --stale-days 7"));
         // Scoped: the machine-readable artifacts stay English.
         assert!(prompt.contains("の記録は英語のままにします"));
         assert!(!prompt.contains("Perform unattended"));

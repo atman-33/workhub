@@ -63,6 +63,6 @@ argument-hint: "<target-path>"
 8. **Suggest next steps**: open the folder as a vault in Obsidian, then
    create a first task in the workhub app or via `templates/task.md`, and
    start AI agent sessions with the vault as the working directory. For
-   knowledge management, drop raw notes into `inbox/` and run `/kb-ingest`;
-   `/kb-query`, `/kb-lint`, and `/kb-index` maintain and search the
+   knowledge management, drop raw notes into `inbox/` and run `/wiki-ingest`;
+   `/wiki-query`, `/wiki-lint`, and `/kb-index` maintain and search the
    knowledge base.

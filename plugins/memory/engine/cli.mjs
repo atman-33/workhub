@@ -4,28 +4,22 @@
 //   node cli.mjs setup [--force]        one-time machine setup
 //   node cli.mjs status                 setup / database state
 //   node cli.mjs doctor                 full health check (exit 1 on failure)
-//   node cli.mjs validate <path...>     check notes against their type (warns only)
-//   node cli.mjs new <type> [title]     print a blank note of that type
+//   node cli.mjs axes                   policy entries nobody has cited lately
 //   node cli.mjs capture <transcript>   store a transcript's Q&A chunks
 //   node cli.mjs capture-json           store chunks from stdin JSON
 //                                       {session_id, project, task_id?,
 //                                        messages: [{role, text, timestamp}]}
-//   node cli.mjs inject                 print the injection block for stdin
+//   node cli.mjs brief                  print warnings when recording has stopped
 //                                       JSON {prompt, session_id}
 //   node cli.mjs embed-pending [--all]  vectorize rows with embedding=NULL
 //   node cli.mjs recall <query> [--days N] [--limit N]   hybrid search
 //   node cli.mjs recent [--limit N]     newest chunks, no query
-//   node cli.mjs notes [terms...] [--type T] [--status S] [--all] [--archive]
-//                      [--limit N]      search memory/notes/ (the durable,
-//                                       distilled record — recall searches
-//                                       the verbatim conversation instead)
 //   node cli.mjs capture-retry          re-try transcripts queued by a busy
 //                                       database (capture drains it too)
-//   node cli.mjs reflect-done           record that memory-reflect just ran
 //
 // Claude Code hooks import lib/ directly; this CLI serves setup, explicit
 // recall (the memory-recall skill), background embedding, and the OpenCode
-// plugin (capture-json / inject against the engine copy in
+// plugin (capture-json / brief against the engine copy in
 // ~/.workhub/memory-engine/engine).
 import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { readMarker as readSessionMarker, sessionKey } from "../lib/session-marker-read.mjs";
@@ -147,50 +141,6 @@ async function main() {
       return;
     }
 
-    case "validate": {
-      // Warns, never fails: a store whose writes can be rejected stops being
-      // written to, and an empty memory is worse than an untidy one. The exit
-      // code stays 0 even with findings — `--strict` is for a caller that has
-      // decided otherwise for itself.
-      const { readFileSync: read } = await import("node:fs");
-      const { parseNote } = await import("./lib/note.mjs");
-      const { validateNote } = await import("./lib/schema.mjs");
-      const files = args.filter((a) => !a.startsWith("--"));
-      if (!files.length) throw new Error("usage: validate <path> [path...] [--strict]");
-
-      let total = 0;
-      for (const file of files) {
-        let findings;
-        let type;
-        try {
-          ({ type, findings } = validateNote(parseNote(read(file, "utf8"))));
-        } catch (err) {
-          console.log(`${file}: unreadable — ${err.message}`);
-          total += 1;
-          continue;
-        }
-        if (!findings.length) {
-          console.log(`${file}: ok (${type})`);
-          continue;
-        }
-        console.log(`${file}${type ? ` (${type})` : ""}`);
-        for (const f of findings) console.log(`  warn  ${f.field}: ${f.message}`);
-        total += findings.length;
-      }
-      if (total) console.log(`
-${total} finding(s) — none of them block anything.`);
-      if (total && flag("--strict")) process.exitCode = 1;
-      return;
-    }
-
-    case "new": {
-      const { templateFor } = await import("./lib/schema.mjs");
-      const type = positional(0);
-      if (!type) throw new Error("usage: new <decision|session|lesson> [title]");
-      console.log(templateFor(type, positional(1) ?? "<title>"));
-      return;
-    }
-
     case "capture": {
       const transcript = positional(0);
       if (!transcript) throw new Error("usage: capture <transcript.jsonl> [--task <id>]");
@@ -260,41 +210,13 @@ ${total} finding(s) — none of them block anything.`);
       return;
     }
 
-    case "inject": {
-      // Prints the injection block for stdin JSON {prompt, session_id};
-      // prints nothing when there is nothing worth injecting.
-      const input = JSON.parse(readFileSync(0, "utf8"));
-      const { firstPromptOf, reflectDueLine, setupTime } = await import("./lib/reflect.mjs");
-      // A stranded vault has no usable database — do not let openVaultDb()'s
-      // guard swallow this silently: the OpenCode path has no SessionStart
-      // brief, so the first prompt of the session is the only place this can
-      // reach the agent (T-0392).
+    case "brief": {
+      // The same warnings the Claude Code SessionStart hook prints, for the
+      // OpenCode plugin and a plain terminal. Prints nothing when healthy.
+      const { buildBrief } = await import("./lib/brief.mjs");
       const vault = resolveVault();
-      if (vault && legacyDbStranded(vault)) {
-        if (firstPromptOf(input.session_id ?? "")) console.log(strandedDbNotice());
-        return;
-      }
-      awaitedDb = await import("./lib/db.mjs");
-      const { buildInjection } = await import("./lib/inject.mjs");
-      const db = openVaultDb();
-      try {
-        // OpenCode has no SessionStart brief, so the reflect reminder rides
-        // the first prompt of each session instead (T-0386). Claude Code gets
-        // it from the brief and never calls this command.
-        const due = firstPromptOf(input.session_id ?? "")
-          ? reflectDueLine(awaitedDb.getStats(db), { since: setupTime() })
-          : "";
-        const text = await buildInjection(db, {
-          prompt: input.prompt ?? "",
-          sessionId: input.session_id ?? "",
-        });
-        const out = [due, text].filter(Boolean).join("\n\n");
-        if (out) console.log(out);
-        const { maybeTriggerEmbed } = await import("./lib/background.mjs");
-        maybeTriggerEmbed(db);
-      } finally {
-        db.close();
-      }
+      const text = vault ? buildBrief(vault) : "";
+      if (text) console.log(text);
       return;
     }
 
@@ -348,43 +270,13 @@ ${total} finding(s) — none of them block anything.`);
       return;
     }
 
-    case "notes": {
-      // Needs no database and no dependencies: notes are Markdown, so this
-      // works on a machine where setup never ran.
-      const vault = resolveVault();
-      if (!vault) throw new Error("vault not found (WORKHUB_VAULT / cwd / ~/.workhub/config.json)");
-      const valued = new Set(["--type", "--status", "--limit"]);
-      const terms = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1]));
-      const { searchNotes } = await import("./lib/store.mjs");
-      const { formatNotes } = await import("./lib/format.mjs");
-      const filters = { type: option("--type", undefined), status: option("--status", undefined) };
-      const hits = searchNotes(vault, {
-        text: terms.join(" "),
-        ...filters,
-        all: flag("--all"),
-        archive: flag("--archive"),
-      });
-      const limit = Number(option("--limit", "10"));
-      console.log(formatNotes(hits.slice(0, limit), { vault, total: hits.length, terms, filters }));
-      return;
-    }
-
     case "axes": {
-      // Markdown only, like `notes`: works before setup ever ran.
+      // Markdown only: works before setup ever ran.
       const vault = resolveVault();
       if (!vault) throw new Error("vault not found (WORKHUB_VAULT / cwd / ~/.workhub/config.json)");
       const { axisUsage } = await import("./lib/store.mjs");
       const { formatAxisUsage } = await import("./lib/format.mjs");
       console.log(formatAxisUsage(axisUsage(vault)));
-      return;
-    }
-
-    case "reflect-done": {
-      // The last step of the memory-reflect skill: stamp when it ran, so the
-      // brief stops asking for it for another week (T-0386).
-      const { markReflected } = await import("./lib/reflect.mjs");
-      const at = markReflected();
-      console.log(`reflect recorded at ${new Date(at * 1000).toISOString()}`);
       return;
     }
 
@@ -404,7 +296,7 @@ ${total} finding(s) — none of them block anything.`);
     default:
       console.error(`unknown command: ${command ?? "(none)"}`);
       console.error(
-        "commands: setup | status | capture | capture-json | inject | embed-pending | recall | recent | notes | reflect-done",
+        "commands: setup | status | capture | capture-json | brief | embed-pending | recall | recent | axes | doctor",
       );
       process.exitCode = 1;
   }

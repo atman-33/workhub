@@ -278,6 +278,10 @@ describe("verify", () => {
 describe("status", () => {
   it("reports a current vault as needing nothing", () => {
     run("apply", "001");
+    // 001 builds the layout that 003 then carries on to the wiki.
+    git("add", "-A");
+    git("commit", "-qm", "001");
+    run("apply", "003");
     const { stdout } = run("status");
     expect(stdout).toContain("layout is current");
   });

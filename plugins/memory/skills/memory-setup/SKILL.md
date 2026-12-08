@@ -6,7 +6,7 @@ description: Set up the workhub long-term memory engine on this machine - instal
 # memory-setup — Enable long-term memory on this machine
 
 The workhub plugin ships memory hooks that save each session's Q&A pairs
-into a vault-local SQLite database and inject relevant past conversations
+into a vault-local SQLite database for later search of past conversations
 into new sessions (hybrid FTS5 + vector search, fully local, no LLM).
 The hooks stay silently disabled until this one-time machine setup has run.
 

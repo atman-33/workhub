@@ -35,11 +35,9 @@ note follows what is here; change it and the next note changes with it.
 
 ## Keep the structure
 
-- Durable facts go under `## Observations` as `- [category] fact`.
-- A decision is a `[decision]` observation, not a section of its own.
-- Graph edges go under `## Relations` as `- relation_type [[Target]]`. A
-  relation is never an observation — `- [relates_to] x` is not an edge and
-  nothing will follow it.
+- The page format is in `../wiki/SCHEMA.md`.
+- A decision is a `[decision]` line in the page's history, not a page of its
+  own.
 - Add a link when it clarifies something. Do not manufacture targets to make a
   note look connected.
 
@@ -47,8 +45,8 @@ note follows what is here; change it and the next note changes with it.
 
 When a note records repository work, say where that work lives: the repo, the
 branch, the PR — and the commit when a specific one matters. As frontmatter
-where the type defines the field, as observations otherwise:
-`- [branch] task/T-0123`, `- [pr] #270`.
+where the page has the field, in the history line otherwise:
+`(T-0123, PR #270)`.
 
 Only anchor what is relevant. A remembered fact with no repository behind it
 needs none of this.
@@ -56,7 +54,7 @@ needs none of this.
 ## The evidence boundary
 
 - Do not invent intent, impact, verification or decisions.
-- State uncertainty plainly. `(要確認)` in an observation beats leaving a
+- State uncertainty plainly. A `[hypothesis]` line beats leaving a
   half-known thing out.
 - **Never write that a test or a deployment passed unless it ran, or you were
   told it did.** One false entry costs the whole layer its credibility, and a

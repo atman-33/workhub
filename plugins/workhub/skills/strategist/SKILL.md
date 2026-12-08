@@ -29,7 +29,7 @@ var → the current directory when it has `tasks/` and `_ai/` → `vault_path` i
 | `strategy/bottlenecks/` | one file per wall, plus a `README.md` describing the convention |
 | `memory/identity/about-me.md` | who the owner is |
 | `memory/identity/decision-policy.md` | what may be settled alone; `## Preferences` and `## Promoted rules` |
-| `memory/notes/` | the individual calls already settled, one typed note each (`type: decision`) — grep it, never read it whole |
+| `memory/wiki/` and the project's `design/` | the individual calls already settled, as `## History` lines — grep them, never read the wiki whole |
 
 `strategy/` is not a project. A project's own plan lives in
 `projects/NNNN-<project>/roadmap.md` and `schedules/`; follow the links rather than
@@ -150,13 +150,12 @@ edits, then making the approved ones.
   deletion.
 - Something that turned into work belongs in `tasks/`, not in `strategy/`.
   Offer it; let the owner create it in the app.
-- Record each settled decision as a typed note under `memory/notes/`
-  (`type: decision`, `status: accepted`, a `[decision]` observation stating it
-  and a `[rationale]` observation with what it followed from). This is the
-  owner's own call, so no `decided_by` field.
+- Record each settled decision as a `## History` line on the wiki page that
+  covers the subject (`memory/wiki/SCHEMA.md` has the format; one project's
+  call goes to its `design/`).
 - When the owner reveals a standing preference rather than a one-off call, add
-  it to `memory/identity/decision-policy.md`'s `## Preferences` and say that is where
-  it went. A one-off call goes to `memory/notes/` instead.
+  it to `memory/identity/decision-policy.md`'s `## Preferences` and say that is
+  where it went.
 
 ### 8. Put the persona back
 
