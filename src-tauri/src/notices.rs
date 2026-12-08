@@ -288,4 +288,20 @@ mod tests {
         let ids: Vec<String> = pending(&vault, &[]).iter().map(|n| n.id.clone()).collect();
         assert!(!ids.contains(&"ai-memory-to-state".to_string()));
     }
+
+    #[test]
+    fn memory_to_wiki_notice_follows_the_episodes_folder() {
+        let ids = |vault: &Path| -> Vec<String> {
+            pending(vault, &[]).iter().map(|n| n.id.clone()).collect()
+        };
+        let old = temp_vault("wiki-old", &["memory/episodes/s.md"]);
+        assert!(ids(&old).contains(&"memory-to-wiki".to_string()));
+
+        // Notes stay after the migration, so they must not keep it firing.
+        let migrated = temp_vault(
+            "wiki-migrated",
+            &["memory/notes/a.md", "archive/memory-episodes/s.md"],
+        );
+        assert!(!ids(&migrated).contains(&"memory-to-wiki".to_string()));
+    }
 }

@@ -40,5 +40,28 @@
       "project": "workhub",
       "body": "This vault still has files under `_ai/memory/`, renamed to `_ai/state/` in T-0390. Since T-0392, nothing falls back to the old name any more, so memory, session task markers, and the tidy pending list are stranded there until this vault migrates.\n\nRun the `vault-upgrade` skill from the workhub plugin:\n\n1. `status` — confirm migration `002` reports as NEEDED.\n2. `plan 002` — show the owner exactly what would move, and wait for their approval. It touches nothing.\n3. `apply 002` — only after they agree. It refuses a vault with uncommitted changes; commit or discard first rather than working around it.\n\nIt never deletes and never overwrites: a file already at the destination is left alone when identical, and a real collision (different content on both sides) stops the run rather than guessing which one is the owner's. `_ai/memory/memory.db` and its `-wal`/`-shm` siblings are gitignored either way.\n\nAfterwards, have the owner review the diff and commit it, then remove the now-empty `_ai/memory/` folder by hand once they are happy."
     }
+  },
+  {
+    "id": "memory-to-wiki",
+    "since": "0.179.0",
+    "severity": "breaking",
+    "title": "Your vault's memory has not moved to the wiki yet",
+    "summary": "memory/notes/ and memory/episodes/ are replaced by memory/wiki/ and memory/sources/. Run the migration to move over.",
+    "body": "What agents know now lives in a wiki. `memory/notes/` and `memory/episodes/` are replaced by `memory/wiki/` (topic pages, found by grep and updated as work finishes) and `memory/sources/` (originals taken in). Project knowledge stays in each project's `design/`.\n\n**This vault still has the old folders.** The skills that wrote and tidied them (`kb-ingest`, `kb-query`, `kb-lint`, `memory-reflect`, `memory-tidy`) are gone, replaced by `wiki-ingest`, `wiki-query` and `wiki-lint`, and nothing injects past conversations on its own any more. Your old notes are not read as notes until they are folded into wiki pages.\n\nThe migration is one skill. It creates the two new folders and moves the session checkpoints to `archive/memory-episodes/`. Your notes stay where they are. It shows you what would move before touching anything, refuses a vault with uncommitted work, and never deletes or overwrites.",
+    "when": {
+      "path_exists": [
+        "memory/episodes"
+      ]
+    },
+    "requires": {
+      "plugin": {
+        "workhub": "0.59.0"
+      }
+    },
+    "action": {
+      "title": "Move the vault's memory to the wiki layout",
+      "project": "workhub",
+      "body": "This vault is still on the layout from before the wiki: `memory/episodes/` is present.\n\nApply the app's vault template update first (it ships `memory/wiki/SCHEMA.md`) and commit it. Then run the `vault-upgrade` skill from the workhub plugin:\n\n1. `status` — confirm migration `003` reports as NEEDED.\n2. `plan 003` — show the owner exactly what would move, and wait for their approval. It touches nothing.\n3. `apply 003` — only after they agree. It refuses a vault with uncommitted changes; commit or discard first rather than working around it.\n\nAfterwards, have the owner review the diff and commit it. Then, each only with their approval:\n\n- Set `\"autoMemoryEnabled\": false` in `.claude/settings.json`: the app does not update that file in an existing vault.\n- These files are also yours to keep, so the update does not reach them; compare them with the new layout and fix what still names the old folders or skills: `memory/README.md`, `memory/identity/README.md`, `memory/identity/decision-policy.md`, `memory/identity/writing.md`, `.claude/rules/vault-harness-local.md`, `inbox/README.md`.\n- Run `/memory-setup` once if the memory plugin is installed.\n\n`memory/notes/` is left as it is. Folding those notes into wiki pages is a separate piece of work: say how many there are, and offer it as a task."
+    }
   }
 ]
