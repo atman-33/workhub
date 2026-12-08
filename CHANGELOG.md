@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.180.0 (2026-12-09)
+
+- **A task in review no longer holds the tasks that depend on it** (T-1669). A `depends_on` predecessor counted as finished only at `done`, which only the owner sets. An agent working a dependent series therefore had to stop after each task and wait for a review before starting the next. A predecessor now counts as finished at `review` or `done`. The board's waiting mark and filter, the editor's start confirmation, `task-cli start` and `task-chain` all use this rule, and so does the mods Tasks pane. When the predecessor's branch is not merged yet, `task-cli start` says so, and `task-start` cuts the new branch from that branch instead of from main. Existing vaults get the updated `CLAUDE.md` and task rules on the next template update.
+- **Breaking: `task-chain --detach` is removed** (T-1669, T-1670). It only existed to get past a predecessor that was not `done` yet, and with the new rule a chain run in order never needs it. Finish any chain still running before updating: the new `finish` no longer restores detached dependencies. A chain run without `--merge` no longer stops at the first PR either. Each task branches from the unmerged one before it, and the stacked PRs are merged in chain order. The `workhub` plugin is 0.63.0 and `workhub-claude-mods` is 0.10.0.
+
 ## 0.179.0 (2026-12-08)
 
 - **Agent memory is rebuilt around an LLM-Wiki** (B-032, T-1650–T-1656). Knowledge was scattered over 500-odd one-off decision notes, decaying episodes and Claude's own auto-memory, while every prompt pulled in loosely related past conversations. What agents know now lives in wiki pages found by grep: wider knowledge in `memory/wiki/`, a project's in its `design/` and `dev-notes/`, each page holding the current understanding, an append-only history and links. `memory/wiki/SCHEMA.md` sets the format and `memory/wiki/log.md` records changes. Only `CLAUDE.md` and `memory/identity/` are pushed into every session.
