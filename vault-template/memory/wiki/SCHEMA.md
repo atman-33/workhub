@@ -92,12 +92,13 @@ How it is now, as one integrated explanation.
 
 ### Project `design/` and `dev-notes/` notes
 
-A `dev-notes/` note keeps its own headings the same way. A `design/` note follows the same principle in its own shape: the spec section
-is the current understanding, rewritten in place, and the decision memo is the
-history. It keeps its own frontmatter and headings; leave them as they are.
-When a note has nowhere to record a settled call, add a `## History` section.
-The three fixed headings are not required there: a lint checks `design/` notes
-for orphans only, and checks for a missing `## Related` in `memory/wiki/` only.
+These notes follow the same principle in their own shape: what the note says
+now is the current understanding, rewritten in place (in a `design/` note, the
+spec section), and the decision memo or `## History` is the history. They keep
+their own frontmatter and headings; leave them as they are. When a note has
+nowhere to record a settled call, add a `## History` section. The three fixed
+headings are not required there: a lint checks `design/` notes for orphans
+only, and checks for a missing `## Related` in `memory/wiki/` only.
 
 ## Names and links
 
