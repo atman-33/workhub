@@ -219,14 +219,14 @@ describe("profile paths", () => {
     vi.unstubAllEnvs();
   });
 
-  it("separates the always-loaded policy from the searched notes", async () => {
+  it("separates the always-loaded policy from the searched wiki", async () => {
     // Two layers of `memory/`, not one folder with two kinds of file in it:
-    // the policy is read in full on every question, the notes are searched.
-    const { resolveDecisionPolicy, resolveNotesDir } = await load(fx.vault, fx.home);
+    // the policy is read in full on every question, the wiki is searched.
+    const { resolveDecisionPolicy, resolveWikiDir } = await load(fx.vault, fx.home);
     expect(resolveDecisionPolicy(fx.vault)).toBe(
       join(fx.vault, "memory", "identity", "decision-policy.md")
     );
-    expect(resolveNotesDir(fx.vault)).toBe(join(fx.vault, "memory", "notes"));
+    expect(resolveWikiDir(fx.vault)).toBe(join(fx.vault, "memory", "wiki"));
   });
 });
 

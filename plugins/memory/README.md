@@ -1,8 +1,8 @@
 # memory
 
 Long-term memory for agent sessions on a workhub vault. Every session's Q&A
-pairs are captured into a vault-local SQLite database, and a new session
-receives a time summary plus the past conversations relevant to its prompt.
+pairs are captured into a vault-local SQLite database that a session searches
+when it needs to (`memory-recall`). Nothing from it is injected on its own.
 Fully local: a Japanese-capable embedding model (Ruri v3) runs on the CPU,
 nothing leaves the machine, and no LLM is called.
 
@@ -14,10 +14,8 @@ that wants neither should not have to give up the task board to say so.
 
 | Path | What |
 |---|---|
-| `hooks/brief.mjs` | SessionStart hook — what the session is told before its first prompt |
-| `hooks/checkpoint.mjs` | PreCompact hook — writes this thread's checkpoint before the context goes |
+| `hooks/brief.mjs` | SessionStart hook — warns when recording has stopped |
 | `hooks/capture.mjs` | Stop hook — writes the session's chunks |
-| `hooks/inject.mjs` | UserPromptSubmit hook — the past conversations relevant to this prompt |
 | `engine/` | The engine itself: CLI, storage, retrieval, embedding, setup, doctor. See `engine/README.md` |
 | `skills/memory-setup` | One-time machine setup |
 | `skills/memory-recall` | Explicit search over past conversations |
@@ -75,29 +73,18 @@ not depend on this plugin's directory, which is why that copy exists.
 
 ## How a session uses it
 
-Four moments, each doing one thing:
+Two moments run on their own:
 
 | When | What |
 |---|---|
-| **SessionStart** | The brief: open decisions and live threads, asked for by `type`/`status` — structurally, not by similarity. Plus a warning when capture has stopped |
-| **every prompt** | The past conversations relevant to *this* prompt, from the verbatim layer |
-| **PreCompact** | A checkpoint for this thread, before the context is lost |
+| **SessionStart** | A warning when recording has stopped (failing capture, an engine that needs `/memory-setup`, a stranded database). Silent otherwise |
 | **Stop** | The session's chunks into the database |
 
-The brief and the checkpoint read and write `memory/` — Markdown, in git. The
-prompt injection and the capture use the database, which is derived and
-gitignored. That split is the design: what makes the *next* session better is
-a promoted fact, and a promoted fact has to survive a machine.
-
-**The reflexes** are what get any of this read. A store nobody queries is the
-same as no store, and whether memory gets consulted otherwise depends on
-whether the agent happens to think of it — which, deep in a session about
-something else, it does not. The full text rides the SessionStart brief and one
-line rides each prompt; `memory/identity/writing.md` in the vault is the owner's own
-standard for how notes are written, and the reflexes defer to it when it
-exists. Not an output style (only one can be active, and it is a global
-choice), not a `.claude/rules/` file (those are path-scoped and about the code,
-not the session) — see `.claude/rules/memory-engine.md` for that boundary.
+Past conversations are pulled, with `memory-recall`, when the wiki has no
+answer. What a session is expected to read and write is the vault's wiki, whose
+rules live in the vault (`CLAUDE.md`, `memory/wiki/SCHEMA.md`). The tasks in
+progress and the pre-compaction checkpoint belong to the `workhub` plugin,
+which needs no setup or database for either (T-1652).
 
 Promotion itself is deliberate (`memory-reflect`), and so is forgetting
 (`memory-tidy`). The line between what happens on its own and what is proposed

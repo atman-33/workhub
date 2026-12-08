@@ -1,11 +1,11 @@
 // OpenCode adapter for the workhub long-term memory engine.
 //
-// Mirrors the Claude Code hooks shipped in the workhub plugin
-// (plugins/workhub/hooks/memory-capture.mjs / memory-inject.mjs) — keep the
-// two sides behaviorally aligned:
-//   - inject: on each user prompt, run the engine's `inject` command and
-//     prepend the returned context block (time summary + reminder on the
-//     session's first prompt, relevance-gated related memories every prompt).
+// Mirrors the Claude Code hooks shipped in the memory plugin
+// (plugins/memory/hooks/brief.mjs / capture.mjs) — keep the two sides
+// behaviorally aligned:
+//   - brief: on a session's first prompt, run the engine's `brief` command and
+//     prepend its warning that recording has stopped, if there is one. Nothing
+//     else is injected; past conversations are searched on demand.
 //   - capture: on session idle, read the session's transcript and hand it
 //     to the engine's `capture-json` command (pairing/noise filtering and
 //     background embedding live engine-side).
@@ -33,8 +33,7 @@ import { join } from "node:path";
 const ENGINE_HOME = join(homedir(), ".workhub", "memory-engine");
 const ENGINE_CLI = join(ENGINE_HOME, "engine", "cli.mjs");
 const MARKER_PATH = join(ENGINE_HOME, ".setup-version");
-// Vector search loads an ONNX model (~2.5 s); leave generous headroom but
-// never let a wedged engine process hang the chat or the idle handler.
+// Never let a wedged engine process hang the chat or the idle handler.
 const ENGINE_TIMEOUT_MS = 30_000;
 
 function memoryEnabledForOpencode(): boolean {
@@ -171,16 +170,15 @@ export default Plugin.define({
     // Session ids confirmed as sub-agent (or confirmed main) sessions.
     const sessionKind = new Map<string, boolean>();
     const capturedAt = new Map<string, number>();
+    const briefed = new Set<string>();
 
     await ctx.session.hook("prompt", async (event) => {
       const sessionID = event.sessionID;
-      if (!sessionID || !engineReady()) return;
+      if (!sessionID || briefed.has(sessionID) || !engineReady()) return;
       if (await isChildSession(ctx, sessionID, sessionKind)) return;
+      briefed.add(sessionID);
 
-      const prompt = event.prompt.text.trim();
-      if (!prompt) return;
-
-      const text = await runEngine("inject", { prompt, session_id: sessionID }, workspaceRoot);
+      const text = await runEngine("brief", {}, workspaceRoot);
       if (!text) return;
 
       event.prompt.text = `<workhub-memory>\n${text}\n</workhub-memory>\n\n${event.prompt.text}`;

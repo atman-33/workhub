@@ -10,7 +10,7 @@
 //   node cli.mjs capture-json           store chunks from stdin JSON
 //                                       {session_id, project, task_id?,
 //                                        messages: [{role, text, timestamp}]}
-//   node cli.mjs inject                 print the injection block for stdin
+//   node cli.mjs brief                  print warnings when recording has stopped
 //                                       JSON {prompt, session_id}
 //   node cli.mjs embed-pending [--all]  vectorize rows with embedding=NULL
 //   node cli.mjs recall <query> [--days N] [--limit N]   hybrid search
@@ -25,7 +25,7 @@
 //
 // Claude Code hooks import lib/ directly; this CLI serves setup, explicit
 // recall (the memory-recall skill), background embedding, and the OpenCode
-// plugin (capture-json / inject against the engine copy in
+// plugin (capture-json / brief against the engine copy in
 // ~/.workhub/memory-engine/engine).
 import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { readMarker as readSessionMarker, sessionKey } from "../lib/session-marker-read.mjs";
@@ -260,41 +260,13 @@ ${total} finding(s) — none of them block anything.`);
       return;
     }
 
-    case "inject": {
-      // Prints the injection block for stdin JSON {prompt, session_id};
-      // prints nothing when there is nothing worth injecting.
-      const input = JSON.parse(readFileSync(0, "utf8"));
-      const { firstPromptOf, reflectDueLine, setupTime } = await import("./lib/reflect.mjs");
-      // A stranded vault has no usable database — do not let openVaultDb()'s
-      // guard swallow this silently: the OpenCode path has no SessionStart
-      // brief, so the first prompt of the session is the only place this can
-      // reach the agent (T-0392).
+    case "brief": {
+      // The same warnings the Claude Code SessionStart hook prints, for the
+      // OpenCode plugin and a plain terminal. Prints nothing when healthy.
+      const { buildBrief } = await import("./lib/brief.mjs");
       const vault = resolveVault();
-      if (vault && legacyDbStranded(vault)) {
-        if (firstPromptOf(input.session_id ?? "")) console.log(strandedDbNotice());
-        return;
-      }
-      awaitedDb = await import("./lib/db.mjs");
-      const { buildInjection } = await import("./lib/inject.mjs");
-      const db = openVaultDb();
-      try {
-        // OpenCode has no SessionStart brief, so the reflect reminder rides
-        // the first prompt of each session instead (T-0386). Claude Code gets
-        // it from the brief and never calls this command.
-        const due = firstPromptOf(input.session_id ?? "")
-          ? reflectDueLine(awaitedDb.getStats(db), { since: setupTime() })
-          : "";
-        const text = await buildInjection(db, {
-          prompt: input.prompt ?? "",
-          sessionId: input.session_id ?? "",
-        });
-        const out = [due, text].filter(Boolean).join("\n\n");
-        if (out) console.log(out);
-        const { maybeTriggerEmbed } = await import("./lib/background.mjs");
-        maybeTriggerEmbed(db);
-      } finally {
-        db.close();
-      }
+      const text = vault ? buildBrief(vault) : "";
+      if (text) console.log(text);
       return;
     }
 
@@ -404,7 +376,7 @@ ${total} finding(s) — none of them block anything.`);
     default:
       console.error(`unknown command: ${command ?? "(none)"}`);
       console.error(
-        "commands: setup | status | capture | capture-json | inject | embed-pending | recall | recent | notes | reflect-done",
+        "commands: setup | status | capture | capture-json | brief | embed-pending | recall | recent | notes | reflect-done",
       );
       process.exitCode = 1;
   }

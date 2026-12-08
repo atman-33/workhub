@@ -42,22 +42,11 @@ function run(args, { input = "" } = {}) {
   });
 }
 
-describe("inject on a stranded vault", () => {
-  it("prepends the stranded notice on the session's first prompt", () => {
-    const result = run(["inject"], {
-      input: JSON.stringify({ prompt: "hello", session_id: "s1" }),
-    });
+describe("brief on a stranded vault", () => {
+  it("prints the stranded notice without creating a database", () => {
+    const result = run(["brief"]);
     expect(result.stdout).toMatch(/_ai\/memory/);
     expect(result.stdout).toMatch(/migration 002|vault-upgrade/);
-    expect(existsSync(join(vault, "_ai", "state", "memory.db"))).toBe(false);
-  });
-
-  it("says nothing on a later prompt of the same session", () => {
-    run(["inject"], { input: JSON.stringify({ prompt: "hello", session_id: "s1" }) });
-    const second = run(["inject"], {
-      input: JSON.stringify({ prompt: "again", session_id: "s1" }),
-    });
-    expect(second.stdout.trim()).toBe("");
     expect(existsSync(join(vault, "_ai", "state", "memory.db"))).toBe(false);
   });
 });

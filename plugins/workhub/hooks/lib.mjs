@@ -85,7 +85,7 @@ export function resolveAiStateDir(vault) {
  * holding `about-me.md` and `decision-policy.md`.
  *
  * It is read in full on every session, which is the whole reason it is capped
- * and kept separate from `memory/notes/` — those are reached by search. The
+ * and kept separate from `memory/wiki/` — that is reached by search. The
  * split is by how something gets into a session, not by what it is about.
  *
  * This used to be `<vault>/profile/`. The two were the same layer described
@@ -103,12 +103,13 @@ export function resolveDecisionPolicy(vault) {
 }
 
 /**
- * Where the individual calls the owner has settled live: one typed note each
- * (`type: decision`) under `<vault>/memory/notes/`, found by search rather
- * than read whole. The policy holds the axes; these are the cases.
+ * The wiki that is wider than one project: `<vault>/memory/wiki/`. The calls
+ * the owner has settled sit in the `## History` of the page covering the
+ * subject — here, or in a project's `design/` — and are found by search. The
+ * policy holds the axes; those are the cases.
  */
-export function resolveNotesDir(vault) {
-  return join(vault, "memory", "notes");
+export function resolveWikiDir(vault) {
+  return join(vault, "memory", "wiki");
 }
 
 /**
