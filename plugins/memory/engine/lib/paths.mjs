@@ -37,13 +37,15 @@ import { join, resolve, sep } from "node:path";
 //     but an installed copy that predates this would silently create a fresh
 //     `_ai/state/memory.db` for a vault whose real data is still stranded
 //     under `_ai/memory/`.
-export const ENGINE_VERSION = 11;
+// 12: T-1652 removed per-prompt injection and the checkpoint (lib/inject.mjs,
+//     lib/checkpoint.mjs, lib/reflexes.mjs) and replaced `cli.mjs inject` with
+//     `cli.mjs brief`, which the OpenCode plugin calls.
+export const ENGINE_VERSION = 12;
 
 export const ENGINE_HOME = join(homedir(), ".workhub", "memory-engine");
 export const MARKER_PATH = join(ENGINE_HOME, ".setup-version");
 export const MODELS_DIR = join(ENGINE_HOME, "models");
 export const LOCK_PATH = join(ENGINE_HOME, "embed.lock");
-export const INJECT_STATE_PATH = join(ENGINE_HOME, "inject-state.json");
 
 /**
  * Engine home for this process.
@@ -88,11 +90,6 @@ export function reflectStatePath() {
   return join(engineHome(), "reflect-state.json");
 }
 
-// Sessions `cli.mjs inject` has already seen, so it can tell a session's first
-// prompt from the rest. Only OpenCode needs it — Claude Code has SessionStart.
-export function injectSeenPath() {
-  return join(engineHome(), "inject-seen.json");
-}
 // Setup copies the engine source here so callers outside the Claude plugin
 // (OpenCode plugin, plain terminals) have a version-stable CLI path that
 // doesn't depend on the versioned plugin cache directory.
@@ -176,7 +173,7 @@ export function legacyDbStranded(vault) {
 /**
  * The one line a session gets when memory is stranded under `_ai/memory/`:
  * what happened and the one fix. Reused verbatim by both the Claude Code
- * SessionStart brief and `cli.mjs inject`'s first-prompt line (T-0392), so it
+ * SessionStart hook and `cli.mjs brief` (T-0392), so it
  * is written in the same language as the other brief lines (capture health,
  * reflect-due) rather than duplicated in English for one caller.
  */

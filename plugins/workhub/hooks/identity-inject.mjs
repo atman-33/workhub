@@ -23,8 +23,8 @@ import { fileURLToPath } from "node:url";
 import {
   resolveDecisionPolicy,
   resolveIdentityDir,
-  resolveNotesDir,
   resolveVault,
+  resolveWikiDir,
   secretaryEnabled,
 } from "./lib.mjs";
 
@@ -37,7 +37,7 @@ const policy = resolveDecisionPolicy(vault);
 if (!existsSync(policy)) process.exit(0);
 
 const aboutMe = join(resolveIdentityDir(vault), "about-me.md");
-const notes = resolveNotesDir(vault);
+const wiki = resolveWikiDir(vault);
 const commsCli = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "comms-cli.mjs");
 
 const blocks = [
@@ -48,10 +48,10 @@ Who the owner is, and how they decide, lives in the vault's memory:
   to them, a \`## Preferences\` section describing how they like to work, and
   \`## Promoted rules\` for the axes that came out of past decisions. Short on
   purpose; read it in full.
-- ${posix(notes)} — the cases: every individual call the owner has settled,
-  one typed note each (\`type: decision\`). Do **not** read the folder whole —
-  it grows without limit. Search it when the policy does not settle a question
-  and a similar one may have come up before.
+- ${posix(wiki)} and each project's \`design/\` — the cases: the individual
+  calls the owner has settled, in the \`## History\` of the page covering the
+  subject. Do **not** read them whole. Search them when the policy does not
+  settle a question and a similar one may have come up before.
 - ${posix(aboutMe)} — who they are and what context they already have.
 
 Read the decision policy before putting any question to the owner, and act on
@@ -63,10 +63,10 @@ it:
   preference by its \`P-NN\` id (\`recommended: A — P-07\`): it is how the policy
   learns which entries are still used. Ask without a recommendation only when
   the profile genuinely does not lean either way — and say that is why.
-- **Feed the answer back.** Whenever the owner settles a question, write it as
-  a note in that folder with \`type: decision\`, \`status: accepted\` and a
-  \`[decision]\` observation carrying the rule it establishes — plus
-  \`[rationale]\` and \`[alternative]\` where the conversation produced them.
+- **Feed the answer back.** Whenever the owner settles a question, add a
+  \`[decision]\` line to the \`## History\` of the page covering the subject
+  (one project: its \`design/\`; wider: the wiki), with the reason and the
+  rejected option. ${posix(wiki)}/SCHEMA.md has the format.
   When the answer reveals a standing leaning rather than a one-off call, add it
   to the policy's \`## Preferences\` instead and say so; when the same reasoning
   has now settled a second question, promote it to the policy's
@@ -84,11 +84,10 @@ Before asking the owner anything, consult the \`secretary\` subagent (Agent
 tool, subagent_type "secretary"). It answers from the same decision policy and
 returns either:
 
-- DECIDE — act on its answer and record it as a note in
-  \`${posix(notes)}\`: \`type: decision\`, \`status: accepted\`,
-  \`decided_by: secretary\`, a \`[decision]\` observation with its choice and a
-  \`[rationale]\` observation with its basis. This is precedent for the next
-  secretary run, marked apart from a call the owner made themselves.
+- DECIDE — act on its answer and record it as a \`[decision]\` history line on
+  the page covering the subject, with its basis and
+  \`(decided_by: secretary)\`. This is precedent for the next secretary run,
+  marked apart from a call the owner made themselves.
 - ESCALATE — file the question for the owner with
   \`node "${posix(commsCli)}" ask --task <id> --question "..." --context "..."\`,
   set \`blocked: true\` + \`blocked_note\` on the task, and continue with

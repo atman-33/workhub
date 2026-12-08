@@ -1,5 +1,5 @@
 /**
- * The `memory/` store, the session brief and the checkpoint (T-0369).
+ * The `memory/` store and the session brief (T-0369).
  *
  * What is worth pinning is the behaviour the design turns on, not the wording:
  * the brief asks structurally rather than by similarity, a checkpoint rewrites
@@ -11,7 +11,6 @@ import os from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildBrief } from "./lib/brief.mjs";
-import { extractTail, renderCheckpoint, writeCheckpoint } from "./lib/checkpoint.mjs";
 import { parseNote } from "./lib/note.mjs";
 import { validateNote } from "./lib/schema.mjs";
 import {
@@ -301,127 +300,17 @@ describe("searchNotes", () => {
 });
 
 describe("the session brief", () => {
-  const stats = { total_memories: 10, total_sessions: 3, last_session_at: Date.now() / 1000 };
-
-  it("names the open decisions and leaves the settled ones out", () => {
+  it("says nothing while capture is healthy", () => {
+    // Open decisions and threads are pulled when needed, never pushed.
     note("notes", "rate-limiting", OPEN_DECISION);
-    note("notes", "storage", SETTLED_DECISION);
-
-    const brief = buildBrief(vault, stats);
-    expect(brief).toContain("Rate limiting");
-    expect(brief).toContain("Token bucket over a fixed window");
-    expect(brief).not.toContain("Storage engine");
+    expect(buildBrief(vault)).toBe("");
   });
 
-  it("names the live threads and what they were going to do next", () => {
-    note(
-      "episodes",
-      "abc-session",
-      `---
-title: T-0001 セッション
-type: session
-status: open
-task: T-0001
----
-# T-0001 セッション
-- [summary] got as far as the parser
-- [next_step] wire it into the CLI
-`,
-    );
-    const brief = buildBrief(vault, stats);
-    expect(brief).toContain("T-0001");
-    expect(brief).toContain("wire it into the CLI");
-  });
-
-  it("warns when capture has stopped, above the content", () => {
-    // A reader who does not know the record stopped will trust what it says,
-    // so the warning has to come before the thing being trusted.
+  it("warns when capture has stopped", () => {
     writeFileSync(
       join(vault, "capture-state.json"),
       JSON.stringify({ lastSuccessAt: null, consecutiveFailures: 3, lastError: "database is locked" }),
     );
-    note("notes", "rate-limiting", OPEN_DECISION);
-
-    const brief = buildBrief(vault, stats);
-    expect(brief).toMatch(/連続失敗/);
-    expect(brief.indexOf("連続失敗")).toBeLessThan(brief.indexOf("Rate limiting"));
-  });
-
-  it("still produces the time summary for a vault with no store", () => {
-    const bare = mkdtempSync(join(os.tmpdir(), "workhub-bare-"));
-    try {
-      expect(buildBrief(bare, stats)).toContain("時間サマリー");
-    } finally {
-      rmSync(bare, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("the checkpoint", () => {
-  const fields = {
-    title: "T-0001 セッション",
-    thread: "abc12345",
-    task: "T-0001",
-    summary: "parser works",
-    next_step: ["wire it in"],
-  };
-
-  it("writes a note its own type accepts", () => {
-    const { path, rewritten } = writeCheckpoint(vault, fields);
-    expect(rewritten).toBe(false);
-    const { findings } = validateNote(parseNote(readFileSync(path, "utf8")));
-    expect(findings).toEqual([]);
-  });
-
-  it("rewrites the same note rather than adding a second one", () => {
-    const first = writeCheckpoint(vault, fields);
-    const second = writeCheckpoint(vault, { ...fields, summary: "parser and validator work" });
-
-    expect(second.rewritten).toBe(true);
-    expect(second.path).toBe(first.path);
-    expect(readLayer(vault, "episodes")).toHaveLength(1);
-
-    const text = readFileSync(second.path, "utf8");
-    expect(text).toContain("parser and validator work");
-    // The superseded summary is replaced in place, not appended below.
-    expect(text).not.toContain("[summary] parser works");
-  });
-
-  it("keeps the prose a session wrote when the hook rewrites the note", () => {
-    const { path } = writeCheckpoint(vault, { ...fields, body: "The real story, by hand." });
-    writeCheckpoint(vault, { ...fields, summary: "later" });
-    expect(readFileSync(path, "utf8")).toContain("The real story, by hand.");
-  });
-
-  it("drops a field it was not given instead of inventing one", () => {
-    const text = renderCheckpoint({ title: "x", thread: "t", summary: "only this" });
-    expect(text).toContain("[summary] only this");
-    expect(text).not.toContain("[problem]");
-    expect(text).not.toContain("[decision]");
-  });
-});
-
-describe("extractTail", () => {
-  it("takes what the owner said and leaves hook output out", () => {
-    const transcript = join(vault, "session.jsonl");
-    writeFileSync(
-      transcript,
-      [
-        JSON.stringify({ type: "user", message: { content: "first thing" } }),
-        JSON.stringify({ type: "assistant", message: { content: "an answer" } }),
-        JSON.stringify({ type: "user", message: { content: "<system-reminder>noise" } }),
-        JSON.stringify({
-          type: "user",
-          message: { content: [{ type: "text", text: "second thing" }] },
-        }),
-        "{ torn",
-      ].join("\n"),
-    );
-
-    expect(extractTail(transcript)).toEqual(["first thing", "second thing"]);
-  });
-
-  it("returns nothing for a transcript that is not there", () => {
-    expect(extractTail(join(vault, "missing.jsonl"))).toEqual([]);
+    expect(buildBrief(vault)).toMatch(/連続失敗/);
   });
 });

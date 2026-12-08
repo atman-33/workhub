@@ -158,7 +158,7 @@ export default Plugin.define({
     const injected = new Set<string>();
     const childCache = new Map<string, boolean>();
     const aboutMePath = posix(join(identityDir, "about-me.md"));
-    const notesDir = posix(join(vault, "memory", "notes"));
+    const wikiDir = posix(join(vault, "memory", "wiki"));
 
     const identityRule = [
       "<owner-identity>",
@@ -168,10 +168,10 @@ export default Plugin.define({
       "  back to them, a `## Preferences` section describing how they like to work,",
       "  and `## Promoted rules` for the axes that came out of past decisions.",
       "  Short on purpose; read it in full.",
-      `- ${notesDir} — the cases: every individual call the owner has settled,`,
-      "  one typed note each (`type: decision`). Do **not** read the folder whole —",
-      "  it grows without limit. Search it when the policy does not settle a",
-      "  question and a similar one may have come up before.",
+      `- ${wikiDir} and each project's \`design/\` — the cases: the individual`,
+      "  calls the owner has settled, in the `## History` of the page covering the",
+      "  subject. Do **not** read them whole. Search them when the policy does not",
+      "  settle a question and a similar one may have come up before.",
       `- ${aboutMePath} — who they are and what context they already have.`,
       "",
       "Read the decision policy before putting any question to the owner, and act",
@@ -184,10 +184,10 @@ export default Plugin.define({
       "  the policy learns which entries are still used. Ask without a",
       "  recommendation only when the profile genuinely does not lean either way —",
       "  and say that is why.",
-      "- **Feed the answer back.** Whenever the owner settles a question, write it",
-      "  as a note in that folder with `type: decision`, `status: accepted` and a",
-      "  `[decision]` observation carrying the rule it establishes — plus",
-      "  `[rationale]` and `[alternative]` where the conversation produced them.",
+      "- **Feed the answer back.** Whenever the owner settles a question, add a",
+      "  `[decision]` line to the `## History` of the page covering the subject",
+      "  (one project: its `design/`; wider: the wiki), with the reason and the",
+      `  rejected option. ${wikiDir}/SCHEMA.md has the format.`,
       "  When the answer reveals a standing leaning rather than a one-off call, add",
       "  it to the policy's `## Preferences` instead and say so; when the same",
       "  reasoning has now settled a second question, promote it to the policy's",
@@ -205,10 +205,8 @@ export default Plugin.define({
       `tool, agent "secretary"). It answers from the owner's decision policy`,
       `(${policyPath}) and returns either:`,
       "",
-      "- DECIDE — act on its answer and record it as a note under",
-      `  ${notesDir}: \`type: decision\`, \`status: accepted\`,`,
-      "  `decided_by: secretary`, a `[decision]` observation with its choice and a",
-      "  `[rationale]` observation with its basis.",
+      "- DECIDE — act on its answer and record it as a `[decision]` history line on",
+      "  the page covering the subject, with its basis and `(decided_by: secretary)`.",
       secretaryOn
         ? "- ESCALATE — call the `ask_owner` tool with the question, its context and the\n  options. It files the question for the owner and the task carries on."
         : "- ESCALATE — file the question in the vault's `_ai/comms/` and carry on.",
@@ -266,8 +264,8 @@ export default Plugin.define({
                 content:
                   "Not filed. Consult the `secretary` subagent first (task tool, agent " +
                   '"secretary"), passing this question, its options and the task context. ' +
-                  "If it answers DECIDE, act on that and record it as a `type: decision` note " +
-                  `(\`decided_by: secretary\`) under ${notesDir} instead of asking. Call ` +
+                  "If it answers DECIDE, act on that and record it as a `[decision]` history " +
+                  "line (`decided_by: secretary`) on the wiki page instead of asking. Call " +
                   "ask_owner again only for what it escalates.",
               };
             }

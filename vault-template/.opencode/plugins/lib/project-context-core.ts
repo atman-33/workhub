@@ -795,6 +795,7 @@ const INJECTED_BLOCK_TAGS = [
   "secretary-agent",
   "workhub-memory",
   "claude-plugin-sync-drift",
+  "active-tasks",
 ];
 
 export function stripInjectedBlocks(text: string): string {

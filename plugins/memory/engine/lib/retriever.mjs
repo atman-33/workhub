@@ -71,8 +71,3 @@ export async function searchByTimerange(
   const vecResults = vectorSearch(db, queryVec, { limit: 20, since });
   return fuse(ftsResults, vecResults, halfLifeDays, limit);
 }
-
-/** Last-7-days shortcut used by the inject hook (kizami's search_recent). */
-export async function searchRecent(db, query, { limit = 5 } = {}) {
-  return searchByTimerange(db, query, 7, { limit, halfLifeDays: 30 });
-}
