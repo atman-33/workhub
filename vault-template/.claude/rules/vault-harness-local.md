@@ -12,5 +12,5 @@ update; **this one is yours** — the template seeds it once and never touches
 it again. Grow it here as the harness evolves: gotchas, conventions and the
 "why" behind this vault's own setup that must fire on these paths.
 
-Knowledge that does not need to fire on a path belongs in `memory/notes/`
-instead, where it is typed and searchable.
+Knowledge that does not need to fire on a path belongs in `memory/wiki/`
+instead, where it is searchable.

@@ -149,7 +149,9 @@ item's `## Status` to it.
   master.
 - **Spec first, reasons second.** In a note with a spec section and decision
   memos, a new decision rewrites the spec section. The memo records only the
-  date, the reason and the history, without repeating the spec values.
+  date, the reason and the history, without repeating the spec values. This is
+  the wiki's page rule (`memory/wiki/SCHEMA.md`): a project's `design/` is its
+  part of the wiki, and a settled call about the project is recorded there.
 - **Report duplicates.** When two notes overlap or contradict each other, tell
   the owner the paths and a proposed merge, and rewrite only after they decide.
 
