@@ -132,7 +132,8 @@ argument-hint: "<task-id>"
 
    | Scope | Home |
    |---|---|
-   | one project | its `projects/NNNN-<project>/design/<area>/` |
+   | one project: what it builds | its `projects/NNNN-<project>/design/<area>/` |
+   | one project: how it is developed | its `projects/NNNN-<project>/dev-notes/` |
    | several projects, environment, tools, how the owner works | `<vault>/memory/wiki/<topic>/` |
    | a constraint on particular code | that repository's `.claude/rules/` (see `capture-rule`) |
 

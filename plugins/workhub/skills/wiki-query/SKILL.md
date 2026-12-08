@@ -13,8 +13,9 @@ Query is one of the wiki's three operations (with `wiki-ingest` and
 
 Pick the route by the kind of question, and stop as soon as it is answered.
 
-1. **The wiki**: `memory/wiki/`, and `projects/NNNN-*/design/` for a project
-   question. `summary:`, `tags:` and titles first, then bodies. `## History`
+1. **The wiki**: `memory/wiki/`, and for a project question
+   `projects/NNNN-*/design/` (what it builds) and `dev-notes/` (how it is
+   developed). `summary:`, `tags:` and titles first, then bodies. `## History`
    holds the settled calls and their reasons.
 2. **The other zones**, by what is asked:
 
@@ -37,8 +38,8 @@ Matching is literal. Before concluding there is nothing, try two or three
 wordings, in each language the vault uses.
 
 ```bash
-grep -rniE "^(title|summary|tags):.*(term|語)" memory/wiki projects/*/design
-grep -rniE "term|語" memory/wiki projects/*/design
+grep -rniE "^(title|summary|tags):.*(term|語)" memory/wiki projects/*/design projects/*/dev-notes
+grep -rniE "term|語" memory/wiki projects/*/design projects/*/dev-notes
 grep "^## \[" memory/wiki/log.md | tail      # what changed recently
 ```
 

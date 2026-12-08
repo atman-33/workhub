@@ -32,7 +32,7 @@ about. There are three answers, and they are exhaustive:
 |---|---|
 | when a matching **file is touched** — a constraint about particular code | that repo's `.claude/rules/<slug>.md` |
 | the same, but the rule cannot live in that repo | harness `.claude/rules-ex/<slug>.md` |
-| when the **question** makes it relevant, within one project | that project's `design/<area>/` note |
+| when the **question** makes it relevant, within one project | that project's `design/<area>/` note (what it builds) or `dev-notes/` (how it is developed) |
 | when the **question** makes it relevant, wider than one project | the vault's `memory/wiki/<topic>/` |
 
 A rule fires on a path and costs nothing until that path is opened; a wiki page

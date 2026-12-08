@@ -15,6 +15,7 @@ workhub Obsidian vault.
 | `task-chain` | Run an ordered list of tasks back to back, one subagent per task; the owner picks up front how `depends_on`, `confirm: true` and PR merging are handled |
 | `task-orchestrate` | Triage many tasks, within one project or across several: advise on order, parallelism and worktree use, then dispatch the approved ones through `task-handoff` / `task-chain` |
 | `vault-init` | Expand `vault-template/` into a new workhub vault |
+| `auto-memory-to-wiki` | Move this machine's Claude Code auto-memory into the wiki, one home per entry, with a mapping table in `_ai/logs/` |
 | `wiki-ingest` | Take material in: an outside source goes to `memory/sources/` and into the wiki; the owner's own `inbox/` notes are filed into `projects/`/`knowledge/`/`archive/`, with tasks proposed for actionable items |
 | `wiki-query` | Answer from the wiki, then sources, then past conversations, and write good answers back as pages |
 | `wiki-lint` | Health check: broken links, orphans, contradictions, stale statements, duplicates; fixes the safe ones and logs the rest as proposals |

@@ -16,7 +16,8 @@ something reaches a session**.
 | `sources/` | When the wiki has no answer | Written once, left unchanged |
 
 [[wiki/SCHEMA|wiki/SCHEMA.md]] says how pages are read and written, and where
-a fact goes. Project knowledge lives in the project's `design/`, path-bound
+a fact goes. Project knowledge lives in the project's `design/` and
+`dev-notes/`, path-bound
 constraints in a repository's `.claude/rules/`, and the owner's own reference
 material in `knowledge/`.
 
