@@ -168,10 +168,10 @@ export const en = {
   "task.blocked.clickToEdit": "Click to edit the reason",
 
   "task.dependency.waiting": "Waiting on {ids}",
-  "task.dependency.waitingTooltip": "Cannot start until these tasks are done:",
-  "task.dependency.startTitle": "Predecessor tasks are not done",
+  "task.dependency.waitingTooltip": "Cannot start until these tasks reach Review or Done:",
+  "task.dependency.startTitle": "Predecessor tasks have not reached Review",
   "task.dependency.startDescription":
-    "{id} depends on tasks that are not done yet. Starting it now skips that order.",
+    "{id} depends on tasks that have not reached Review or Done yet. Starting it now skips that order.",
   "task.dependency.startAnyway": "Start anyway",
 
   "task.blockedDialog.editTitle": "Edit blocked reason",
@@ -327,7 +327,7 @@ export const en = {
   "taskEditor.field.tagsPlaceholder": "feature, bug",
   "taskEditor.field.dependsOn": "Depends on",
   "taskEditor.field.dependsOnDescription":
-    "Tasks that must be done before this one can start. Clears by itself when they finish.",
+    "Tasks that must reach Review or Done before this one can start. Clears by itself when they do.",
   "taskEditor.field.dependsOnAdd": "Add a predecessor…",
   "taskEditor.field.dependsOnEmpty": "No task to add (loops are excluded)",
   "taskEditor.field.dependsOnRemove": "Remove {id}",

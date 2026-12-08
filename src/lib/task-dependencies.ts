@@ -5,7 +5,7 @@
  * for an external wait, while a dependency is derived. The only thing stored is
  * the list of predecessor ids (`depends_on`); whether a task is waiting is
  * recomputed from the predecessors' `status` every time, so it clears by
- * itself the moment they reach `done`.
+ * itself the moment they reach `review` or `done`.
  *
  * The authority is Rust: `check_startable` in tasks.rs decides whether a task
  * may start (it refuses even a `done` task with an open predecessor) and
@@ -14,19 +14,27 @@
  * answer is needed; it never decides a launch.
  */
 
-import type { Task } from "@/types";
+import type { Task, TaskStatus } from "@/types";
+
+/** Whether a predecessor in `status` no longer holds its successors: `review`
+ *  (handed over, PR open) or `done`. Mirrors `satisfies_dependency` in
+ *  src-tauri/src/tasks.rs and `satisfiesDependency` in
+ *  plugins/workhub/lib/task-deps.mjs. */
+export function isDependencySatisfied(status: TaskStatus): boolean {
+  return status === "review" || status === "done";
+}
 
 /**
- * Predecessors of `task` that are still open. One that is `done` — archived or
- * not — counts as finished, and an id that matches no task is ignored, so a
- * deleted predecessor never pins a task forever.
+ * Predecessors of `task` that are still open. One in `review` or `done` —
+ * archived or not — no longer holds the task, and an id that matches no task is
+ * ignored, so a deleted predecessor never pins a task forever.
  */
 export function unresolvedDeps(task: Task, all: readonly Task[]): Task[] {
   const byId = new Map(all.map((t) => [t.id, t]));
   const open: Task[] = [];
   for (const id of task.depends_on) {
     const dep = byId.get(id);
-    if (dep && dep.status !== "done") open.push(dep);
+    if (dep && !isDependencySatisfied(dep.status)) open.push(dep);
   }
   return open;
 }

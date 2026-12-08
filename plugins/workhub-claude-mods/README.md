@@ -24,8 +24,9 @@ A sidebar pane listing the vault's tasks:
 A row that is held says so on the same line, before its title: a red `ban` icon
 with the days since `blocked_since` (the title then ends with the
 `blocked_note`), and a yellow hourglass with the first predecessor from
-`depends_on` that is not done yet (`T-0010`, or `T-0010+1` for more). The
-dependency mark clears by itself once those tasks are done, as in the app; an id
+`depends_on` that is not in review or done yet (`T-0010`, or `T-0010+1` for
+more). The dependency mark clears by itself once those tasks reach review or
+done, as in the app; an id
 that matches no task is ignored. A waiting task's `⋯` menu has no Doing, which
 `task-cli` would refuse. Inbox rows carry both marks as well; their menu has no
 Mark blocked / Clear blocked. Task titles are drawn one text step smaller than the

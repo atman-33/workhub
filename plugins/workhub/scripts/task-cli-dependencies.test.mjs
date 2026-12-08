@@ -3,7 +3,8 @@
  *
  * The rules mirror `unresolved_deps` / `would_create_cycle` / `check_startable`
  * in `src-tauri/src/tasks.rs`: a predecessor is open until its status is
- * `done`, a loop is refused, and starting a waiting task needs `--force`.
+ * `review` or `done`, a loop is refused, and starting a waiting task needs
+ * `--force`.
  * Like the other CLI tests these drive the real command line.
  */
 import { execFileSync } from "node:child_process";
@@ -137,6 +138,43 @@ describe("starting a waiting task", () => {
     run("update", "T-0002", "--status", "inbox");
     expect(fileOf("T-0002")).toContain("status: inbox");
   });
+
+  it("starts when a predecessor is in review, and points at its branch", () => {
+    seed({ id: "T-0001", title: "first", status: "review" });
+    seed({ id: "T-0002", title: "second", deps: ["T-0001"] });
+    const out = run("start", "T-0002");
+    expect(fileOf("T-0002")).toContain("status: doing");
+    expect(out).toContain(
+      "review predecessor: T-0001 first — if its branch is not merged yet, cut this task's branch from it, not from main",
+    );
+  });
+
+  it("prints no review note when every predecessor is done", () => {
+    seed({ id: "T-0001", title: "first", status: "done" });
+    seed({ id: "T-0002", title: "second", deps: ["T-0001"] });
+    const out = run("start", "T-0002");
+    expect(out).not.toContain("review predecessor:");
+  });
+
+  it("still refuses an open predecessor next to a review one", () => {
+    seed({ id: "T-0001", title: "first", status: "review" });
+    seed({ id: "T-0003", title: "third", status: "todo" });
+    seed({ id: "T-0002", title: "second", deps: ["T-0001", "T-0003"] });
+    const startOut = runFails("start", "T-0002");
+    expect(startOut).toContain("T-0003");
+    expect(startOut).not.toContain("T-0001 first [review]");
+    const updateOut = runFails("update", "T-0002", "--status", "doing");
+    expect(updateOut).toContain("T-0003");
+    expect(updateOut).not.toContain("T-0001 first [review]");
+    expect(fileOf("T-0002")).toContain("status: todo");
+  });
+
+  it("lets update move a task to doing past a review predecessor", () => {
+    seed({ id: "T-0001", title: "first", status: "review" });
+    seed({ id: "T-0002", title: "second", deps: ["T-0001"] });
+    run("update", "T-0002", "--status", "doing");
+    expect(fileOf("T-0002")).toContain("status: doing");
+  });
 });
 
 describe("list", () => {
@@ -146,5 +184,15 @@ describe("list", () => {
     const out = run("list");
     expect(out).toContain("waiting-on");
     expect(out.split("\n").find((l) => l.startsWith("T-0002"))).toContain("T-0001");
+  });
+
+  it("leaves a review predecessor out of waiting-on", () => {
+    seed({ id: "T-0001", title: "first", status: "review" });
+    seed({ id: "T-0003", title: "third", status: "doing" });
+    seed({ id: "T-0002", title: "second", deps: ["T-0001"] });
+    seed({ id: "T-0004", title: "fourth", deps: ["T-0003"] });
+    const lines = run("list").split("\n");
+    expect(lines.find((l) => l.startsWith("T-0002"))).not.toContain("T-0001");
+    expect(lines.find((l) => l.startsWith("T-0004"))).toContain("T-0003");
   });
 });

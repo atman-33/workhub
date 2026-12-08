@@ -605,14 +605,23 @@ fn check_no_cycle(id: &str, deps: &[String], all: &[Task]) -> Result<(), String>
     }
 }
 
+/// Whether a predecessor in `status` no longer holds its successors: `review`
+/// (handed over, PR open) or `done`. Mirrors `isDependencySatisfied` in
+/// src/lib/task-dependencies.ts and `satisfiesDependency` in
+/// plugins/workhub/lib/task-deps.mjs.
+fn satisfies_dependency(status: &str) -> bool {
+    matches!(status, "review" | "done")
+}
+
 /// Predecessors of `task` that are not finished yet. A predecessor counts as
-/// resolved once its `status` is `done`; an id that matches no task is treated
-/// as resolved too, so a deleted predecessor never pins a task forever.
+/// resolved once its `status` is `review` or `done` (see `satisfies_dependency`);
+/// an id that matches no task is treated as resolved too, so a deleted
+/// predecessor never pins a task forever.
 fn unresolved_deps<'a>(task: &Task, all: &'a [Task]) -> Vec<&'a Task> {
     task.depends_on
         .iter()
         .filter_map(|d| all.iter().find(|t| &t.id == d))
-        .filter(|t| t.status != "done")
+        .filter(|t| !satisfies_dependency(&t.status))
         .collect()
 }
 
@@ -1449,7 +1458,7 @@ mod tests {
     }
 
     #[test]
-    fn unresolved_deps_ignores_done_and_unknown_ids() {
+    fn unresolved_deps_ignores_review_done_and_unknown_ids() {
         let vault = temp_vault("dep-unresolved");
         let mk = |title: &str, status: &str| {
             create_task(
@@ -1463,12 +1472,18 @@ mod tests {
             .unwrap()
         };
         let open = mk("open", "doing");
+        let review = mk("review", "review");
         let done = mk("done", "done");
         let waiting = create_task(
             &vault,
             CreateTaskInput {
                 title: "waiting".into(),
-                depends_on: Some(vec![open.id.clone(), done.id.clone(), "T-9999".into()]),
+                depends_on: Some(vec![
+                    open.id.clone(),
+                    review.id.clone(),
+                    done.id.clone(),
+                    "T-9999".into(),
+                ]),
                 ..Default::default()
             },
         )
@@ -1482,18 +1497,55 @@ mod tests {
             .collect();
         assert_eq!(ids, vec![open.id.as_str()]);
 
-        // The start check reports the open predecessor and clears once it is done.
+        // The start check reports the open predecessor and clears once it
+        // reaches review.
         let err = check_startable(&vault, &waiting.id).unwrap_err();
         assert!(err.contains(&open.id), "error: {err}");
         update_task(
             &vault,
             UpdateTaskInput {
                 id: open.id.clone(),
-                status: Some("done".into()),
+                status: Some("review".into()),
                 ..Default::default()
             },
         )
         .unwrap();
+        assert!(check_startable(&vault, &waiting.id).is_ok());
+
+        fs::remove_dir_all(&vault).ok();
+    }
+
+    #[test]
+    fn satisfies_dependency_accepts_review_and_done_only() {
+        assert!(satisfies_dependency("review"));
+        assert!(satisfies_dependency("done"));
+        for status in ["inbox", "todo", "doing", ""] {
+            assert!(!satisfies_dependency(status), "status: {status}");
+        }
+    }
+
+    #[test]
+    fn check_startable_allows_a_review_predecessor() {
+        let vault = temp_vault("dep-startable-review");
+        let review = create_task(
+            &vault,
+            CreateTaskInput {
+                title: "review".into(),
+                status: Some("review".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let waiting = create_task(
+            &vault,
+            CreateTaskInput {
+                title: "waiting".into(),
+                depends_on: Some(vec![review.id.clone()]),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
         assert!(check_startable(&vault, &waiting.id).is_ok());
 
         fs::remove_dir_all(&vault).ok();

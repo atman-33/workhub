@@ -2,14 +2,12 @@
 // task-chain — bookkeeping for the task-chain skill (an ordered run of tasks).
 //
 // The orchestrating agent does the work; this script keeps the state that must
-// survive it: which tasks are in the chain, whose `depends_on` was detached and
-// has to be restored, and how each task ended. State lives in
-// `<vault>/_ai/state/task-chain.json`.
+// survive it: which tasks are in the chain and how each task ended. State lives
+// in `<vault>/_ai/state/task-chain.json`.
 //
 // Usage:
 //   node task-chain.mjs preflight T-0001 T-0002 ...
-//   node task-chain.mjs init      T-0001 T-0002 ... [--max 5] [--merge]
-//                                 [--detach T-0002] [--delegate T-0003]
+//   node task-chain.mjs init      T-0001 T-0002 ... [--max 5] [--merge] [--delegate T-0003]
 //   node task-chain.mjs next
 //   node task-chain.mjs mark      <id> review|failed|stopped [--note "..."]
 //   node task-chain.mjs finish
@@ -24,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { satisfiesDependency } from "../lib/task-deps.mjs";
 
 const TASK_CLI = fileURLToPath(new URL("./task-cli.mjs", import.meta.url));
 const DEFAULT_MAX = 5;
@@ -151,8 +150,8 @@ function inspect(chain, all) {
     const deps = depsOf(task).map((d) => {
       const dep = all.find((t) => t.id === d);
       const position = chain.indexOf(d);
-      const open = dep && dep.status !== "done";
-      let where = "done";
+      const open = dep !== undefined && !satisfiesDependency(dep.status);
+      let where = "satisfied";
       if (open) where = position < 0 ? "outside" : position < index ? "earlier" : "later";
       return { id: d, status: dep?.status ?? "missing", where };
     });
@@ -181,9 +180,14 @@ function listFlag(value) {
 }
 
 function cmdInit(vault, chain, flags) {
+  if (flags.detach !== undefined) {
+    fail(
+      "--detach was removed: a task earlier in the chain reaches review before the next one starts, and review satisfies depends_on",
+    );
+  }
   const existing = readState(vault);
   if (existing && !existing.finished) {
-    fail("a chain is already active; finish it first (`task-chain finish` restores depends_on)");
+    fail("a chain is already active; finish it first (`task-chain finish`)");
   }
   if (chain.length === 0) fail("usage: task-chain init <id> <id> ...");
   const max = flags.max ? Number(flags.max) : DEFAULT_MAX;
@@ -191,31 +195,13 @@ function cmdInit(vault, chain, flags) {
   if (chain.length > max) fail(`${chain.length} tasks exceed the limit of ${max}; shorten the chain or raise --max`);
 
   const all = loadTasks(vault);
-  const detach = listFlag(flags.detach);
   const delegate = listFlag(flags.delegate);
-  for (const id of [...detach, ...delegate]) {
+  for (const id of delegate) {
     if (!chain.includes(id)) fail(`${id} is not in the chain`);
   }
   const report = inspect(chain, all);
   for (const t of report) {
     if (t.problems.length) fail(`${t.id}: ${t.problems.join("; ")}`);
-  }
-  // A predecessor still open and in the chain blocks start unless detached.
-  for (const t of report) {
-    const waits = t.deps.filter((d) => d.where === "earlier");
-    if (waits.length && !detach.includes(t.id)) {
-      fail(`${t.id} waits on ${waits.map((d) => d.id).join(", ")}; add it to --detach or leave it out of the chain`);
-    }
-  }
-
-  const detached = {};
-  for (const id of detach) {
-    const task = all.find((t) => t.id === id);
-    const original = depsOf(task);
-    const inChain = new Set(chain.slice(0, chain.indexOf(id)));
-    const kept = original.filter((d) => !inChain.has(d));
-    detached[id] = original;
-    cli(vault, ["update", id, "--depends-on", kept.join(",")]);
   }
 
   writeState(vault, {
@@ -227,7 +213,6 @@ function cmdInit(vault, chain, flags) {
     confirm: Object.fromEntries(
       report.filter((t) => t.confirm).map((t) => [t.id, delegate.includes(t.id) ? "delegate" : "relay"]),
     ),
-    detached,
     items: Object.fromEntries(chain.map((id) => [id, { state: "pending" }])),
     finished: false,
   });
@@ -276,14 +261,11 @@ function cmdMark(vault, id, outcome, flags) {
 
 function cmdFinish(vault) {
   const state = activeState(vault);
-  for (const [id, original] of Object.entries(state.detached)) {
-    cli(vault, ["update", id, "--depends-on", original.join(",")]);
-  }
   state.finished = true;
   state.finished_at = new Date().toISOString();
   writeState(vault, state);
   const lines = state.chain.map((id) => `${id}: ${state.items[id].state}${state.items[id].note ? ` (${state.items[id].note})` : ""}`);
-  console.log(`${lines.join("\n")}\nrestored depends_on for: ${Object.keys(state.detached).join(", ") || "none"}`);
+  console.log(lines.join("\n"));
 }
 
 function cmdStatus(vault) {
