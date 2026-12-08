@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.179.0 (2026-12-08)
+
+- **Agent memory is rebuilt around an LLM-Wiki** (B-032, T-1650–T-1656). Knowledge was scattered over 500-odd one-off decision notes, decaying episodes and Claude's own auto-memory, while every prompt pulled in loosely related past conversations. What agents know now lives in wiki pages found by grep: wider knowledge in `memory/wiki/`, a project's in its `design/` and `dev-notes/`, each page holding the current understanding, an append-only history and links. `memory/wiki/SCHEMA.md` sets the format and `memory/wiki/log.md` records changes. Only `CLAUDE.md` and `memory/identity/` are pushed into every session.
+- **Breaking: the memory plugin stops injecting into sessions** (T-1652). The per-prompt "related memories" block is gone, and its session-start brief now only warns when recording has stopped. Past conversations are still recorded and searched on demand with `memory-recall`. The active-task list and the pre-compaction checkpoint (now written to `_ai/state/checkpoints/`) move to the `workhub` plugin, and new vaults turn Claude Code's auto-memory off. The `memory` plugin is 0.12.0; run `/memory-setup` once after updating.
+- **Breaking: the knowledge skills become three wiki skills** (T-1653). `wiki-ingest`, `wiki-query` and `wiki-lint` replace `kb-ingest`, `kb-query`, `kb-lint`, `memory-reflect` and `memory-tidy`, which are removed without aliases, and `task-report` now writes what a task taught back to the wiki. `kb-index` stays. The `workhub` plugin is 0.62.1.
+- **Existing vaults migrate from a notice** (T-1653–T-1656). A breaking-change notice walks through the template update, `vault-upgrade` migration `003` (creates `memory/wiki/` and `memory/sources/`, moves `memory/episodes/` to `archive/`), then `auto-memory-to-wiki` for each machine's auto-memory and `memory-notes-to-wiki` for folding the decision notes into pages. The fixture `demo-vault/` uses the new layout too (T-1666).
+
 ## 0.178.0 (2026-12-07)
 
 - **Docs and Diagrams keep their pane widths across restarts** (T-1629). A split dragged to a new width came back at the default after a restart, because every tab was built at startup while hidden, and a split built with no width drops its saved layout and writes the default over it. Both tabs are now built the first time they are opened and stay built afterwards.
