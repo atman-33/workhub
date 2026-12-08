@@ -1,8 +1,8 @@
 # workhub memory engine
 
 Long-term memory for AI agent sessions on a workhub vault: every session's
-Q&A pairs are stored in a vault-local SQLite database, and new sessions get a
-time summary plus past conversations relevant to the current prompt. Fully
+Q&A pairs are stored in a vault-local SQLite database that a session searches
+when it needs to. Fully
 local — no cloud services, no LLM calls. The design follows
 [sui-memory](https://github.com/sakuranjunkie-staff/sui-memory) and
 [kizami](https://github.com/sakuranjunkie-staff/kizami), reimplemented in

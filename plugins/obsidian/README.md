@@ -2,7 +2,7 @@
 
 Generic helpers for working with Obsidian notes — format references and
 tooling that apply to any vault. Vault-structure-dependent knowledge-base
-skills (`kb-ingest`, `kb-query`, `kb-lint`, `kb-index`) live in the `workhub`
+skills (`wiki-ingest`, `wiki-query`, `wiki-lint`, `kb-index`) live in the `workhub`
 plugin, which owns the workhub vault layout.
 
 ## Skills

@@ -33,7 +33,7 @@ id when a recommendation or a recorded decision stands on the entry.
 arrives by merging or dropping one, never by appending. There is no quota per
 section and no line count on purpose: a quota decides where a rule lives by
 which box has room, and a line count lets the entries grow while the prose
-around them shrinks. `/kb-lint` and `memory-doctor` report an overrun.
+around them shrinks. `/wiki-lint` and `memory-doctor` report an overrun.
 
 **Unused entries.** Add `axes_since: YYYY-MM-DD` to the frontmatter when you
 start citing ids. Ninety days later the entries — other than `## Always ask`,

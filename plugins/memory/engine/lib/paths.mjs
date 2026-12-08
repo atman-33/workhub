@@ -40,7 +40,9 @@ import { join, resolve, sep } from "node:path";
 // 12: T-1652 removed per-prompt injection and the checkpoint (lib/inject.mjs,
 //     lib/checkpoint.mjs, lib/reflexes.mjs) and replaced `cli.mjs inject` with
 //     `cli.mjs brief`, which the OpenCode plugin calls.
-export const ENGINE_VERSION = 12;
+// 13: T-1653 removed the typed-note commands (`notes`, `new`, `validate`,
+//     `reflect-done`; lib/schema.mjs, lib/reflect.mjs) with the wiki skills.
+export const ENGINE_VERSION = 13;
 
 export const ENGINE_HOME = join(homedir(), ".workhub", "memory-engine");
 export const MARKER_PATH = join(ENGINE_HOME, ".setup-version");
@@ -82,12 +84,6 @@ export function captureStatePath() {
 
 export function captureQueuePath() {
   return join(engineHome(), "capture-queue.jsonl");
-}
-
-// When `memory-reflect` last ran. Machine-local for the same reason: it is
-// about this machine's database (T-0386).
-export function reflectStatePath() {
-  return join(engineHome(), "reflect-state.json");
 }
 
 // Setup copies the engine source here so callers outside the Claude plugin
@@ -174,8 +170,7 @@ export function legacyDbStranded(vault) {
  * The one line a session gets when memory is stranded under `_ai/memory/`:
  * what happened and the one fix. Reused verbatim by both the Claude Code
  * SessionStart hook and `cli.mjs brief` (T-0392), so it
- * is written in the same language as the other brief lines (capture health,
- * reflect-due) rather than duplicated in English for one caller.
+ * is written in the same language as the other brief lines (capture health) rather than duplicated in English for one caller.
  */
 export function strandedDbNotice() {
   return (

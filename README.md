@@ -179,8 +179,9 @@ manual, and it always matches the version you are running. This is the map.
 
 | | What it does |
 |---|---|
-| **Long-term memory** | Past sessions, searchable, fully local — no cloud, no LLM. New sessions receive the relevant history automatically. |
-| **Your identity** | `memory/identity/about-me.md` and `decision-policy.md` teach agents who you are and how you decide, so they interrupt you less — and arrive with a recommendation when they do. Every call you settle becomes a note under `memory/notes/`, keeping the policy itself short. |
+| **Long-term memory** | Past sessions, searchable on demand, fully local — no cloud, no LLM. |
+| **Your identity** | `memory/identity/about-me.md` and `decision-policy.md` teach agents who you are and how you decide, so they interrupt you less — and arrive with a recommendation when they do. Every call you settle is recorded on a wiki page, keeping the policy itself short. |
+| **Wiki** | What agents learn is kept as Markdown pages in the vault (`memory/wiki/` and each project's `design/`), found by grep and updated at the end of each task. |
 | **Custom prompt** | Standing instructions appended to every task prompt an agent receives. |
 | **Recurring tasks** | Rules that create a task on a schedule — a daily note, a weekly review, a monthly report. |
 | **Vault tidy** | Optional housekeeping: files stale inbox notes and refreshes archive indexes by running an agent headlessly. |

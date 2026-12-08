@@ -32,23 +32,25 @@ about. There are three answers, and they are exhaustive:
 |---|---|
 | when a matching **file is touched** — a constraint about particular code | that repo's `.claude/rules/<slug>.md` |
 | the same, but the rule cannot live in that repo | harness `.claude/rules-ex/<slug>.md` |
-| when the **question** makes it relevant — everything else durable | the vault's `memory/notes/`, as a typed note |
+| when the **question** makes it relevant, within one project | that project's `design/<area>/` note |
+| when the **question** makes it relevant, wider than one project | the vault's `memory/wiki/<topic>/` |
 
-A rule fires on a path and costs nothing until that path is opened; a memory
-note is found by searching and costs nothing until someone looks. Anything
-that does not need to arrive *while a specific file is open* belongs in memory,
-where it is typed, searchable, in git and checked by `memory-doctor`.
+A rule fires on a path and costs nothing until that path is opened; a wiki page
+is found by searching and costs nothing until someone looks. Anything that does
+not need to arrive *while a specific file is open* belongs in the wiki.
 
-If the home is `memory/notes/`, do **not** write a rule file. Write the note
-(`cli.mjs new lesson "…"` from the `memory` plugin), or tell the user that is
-where it belongs and stop.
+If the home is a wiki page, do **not** write a rule file. Read
+`memory/wiki/SCHEMA.md`, update the page that covers the subject (or create it),
+add a `## History` line, and append to `memory/wiki/log.md`. Then skip Step 4.
 
-Auto-memory is deliberately not on this list. It is per-project, local,
-invisible and outside git — `memory/notes/` does the same job better on every
-axis, and keeping both would mean choosing between them every time, which is a
-routing decision with no rule behind it.
+Auto-memory is deliberately not on this list: it is local to one agent CLI,
+outside git, and OpenCode cannot see it.
 
-Knowledge about the harness's own machinery is a memory note too, unless it has
+A rule written because of a lesson recorded in the wiki names that page, so the
+next reader can see why the rule exists. A rule or skill change the owner turns
+down is recorded in the page's `## History`, so it is not proposed again.
+
+Knowledge about the harness's own machinery is a wiki page too, unless it has
 to fire on a path — the vault's `.claude/rules/vault-harness-local.md` is the
 home for the ones that do. Never write to `vault-harness.md` beside it: that
 file is app-managed, so an edit turns into a conflict on the next template
@@ -56,7 +58,7 @@ update and ends up in a `.bak` nobody reads.
 
 ## Step 3 — Dedup
 
-Search the chosen home for an existing rule or note on the same topic. If one
+Search the chosen home for an existing rule or page on the same topic. If one
 exists, **update it** instead of creating a second. One topic = one file.
 
 ## Step 4 — Write the rule
@@ -116,4 +118,4 @@ extended-rules mechanics before writing there.
 
 Report the file path written or updated. Suggest committing it (Conventional
 Commits: `docs:` or `chore:`). No plugin version bump is involved — rules and
-memory are content, not plugin code.
+wiki pages are content, not plugin code.

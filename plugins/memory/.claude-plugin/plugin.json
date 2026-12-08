@@ -1,6 +1,6 @@
 {
   "name": "memory",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Long-term memory for agent sessions on a workhub vault. Every session's Q&A pairs are stored in a vault-local SQLite database that sessions search on demand by hybrid keyword + vector search; nothing is injected beyond a warning when recording has stopped. Fully local: a Japanese-capable embedding model runs on the CPU, nothing is sent anywhere, and no LLM is called. Split out of the workhub plugin so memory can be switched off on its own.",
   "author": {
     "name": "atman-33",

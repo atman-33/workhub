@@ -23,6 +23,9 @@ workhub app — never rebuild them here. `tasks/archive/_index.md` is a differen
 file (a summary of *completed/inactive* tasks) and **is** managed by this
 command. `inbox/` and `journal/` are intentionally unindexed.
 
+These are the indexes of the note zones (`projects/`, `knowledge/`, `archive/`
+and the task archive). The wiki (`memory/wiki/`) has no index: leave it alone.
+
 ## Usage
 
 ```
@@ -36,9 +39,9 @@ command. `inbox/` and `journal/` are intentionally unindexed.
 
 Choose the lightest approach that fits the situation:
 
-### Tier 1: Per-File Update (via kb-ingest) — ~200 tokens
+### Tier 1: Per-File Update (via wiki-ingest) — ~200 tokens
 **When:** A single file was ingested or moved.
-**How:** kb-ingest already handles this — adds one line to `_index.md`.
+**How:** wiki-ingest already handles this — adds one line to `_index.md`.
 **No need to run kb-index separately.**
 
 ### Tier 2: Smart Diff Update (default kb-index) — ~500-1500 tokens
@@ -88,7 +91,7 @@ Step 4: UPDATE indexes
     Update "updated: {today}" in frontmatter
 
 Step 5: LOG
-  Append to _ai/logs/kb-log.md:
+  Append to memory/wiki/log.md:
   "[date] index-update | added N, removed M | touched K zones"
 ```
 
@@ -198,8 +201,8 @@ obsidian tags sort=count counts                    # tag inventory for enrichmen
 ## Decision Guide
 
 ```
-"added one file"              → /kb-ingest already handled it (Tier 1)
+"added one file"              → /wiki-ingest already handled it (Tier 1)
 "a few things changed"        → /kb-index (Tier 2, default)
 "major folder restructure"    → /kb-index --full (Tier 3)
-"not sure if index is right"  → /kb-lint first, then /kb-lint --fix if needed
+"not sure if index is right"  → /wiki-lint first, then /kb-index --dry-run
 ```

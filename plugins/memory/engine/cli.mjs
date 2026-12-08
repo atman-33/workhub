@@ -4,8 +4,7 @@
 //   node cli.mjs setup [--force]        one-time machine setup
 //   node cli.mjs status                 setup / database state
 //   node cli.mjs doctor                 full health check (exit 1 on failure)
-//   node cli.mjs validate <path...>     check notes against their type (warns only)
-//   node cli.mjs new <type> [title]     print a blank note of that type
+//   node cli.mjs axes                   policy entries nobody has cited lately
 //   node cli.mjs capture <transcript>   store a transcript's Q&A chunks
 //   node cli.mjs capture-json           store chunks from stdin JSON
 //                                       {session_id, project, task_id?,
@@ -15,13 +14,8 @@
 //   node cli.mjs embed-pending [--all]  vectorize rows with embedding=NULL
 //   node cli.mjs recall <query> [--days N] [--limit N]   hybrid search
 //   node cli.mjs recent [--limit N]     newest chunks, no query
-//   node cli.mjs notes [terms...] [--type T] [--status S] [--all] [--archive]
-//                      [--limit N]      search memory/notes/ (the durable,
-//                                       distilled record — recall searches
-//                                       the verbatim conversation instead)
 //   node cli.mjs capture-retry          re-try transcripts queued by a busy
 //                                       database (capture drains it too)
-//   node cli.mjs reflect-done           record that memory-reflect just ran
 //
 // Claude Code hooks import lib/ directly; this CLI serves setup, explicit
 // recall (the memory-recall skill), background embedding, and the OpenCode
@@ -144,50 +138,6 @@ async function main() {
       // Non-zero on failure so a script or a hook can act on it; a warning is
       // still a working install and must not fail a caller.
       if (report.worst === "fail") process.exitCode = 1;
-      return;
-    }
-
-    case "validate": {
-      // Warns, never fails: a store whose writes can be rejected stops being
-      // written to, and an empty memory is worse than an untidy one. The exit
-      // code stays 0 even with findings — `--strict` is for a caller that has
-      // decided otherwise for itself.
-      const { readFileSync: read } = await import("node:fs");
-      const { parseNote } = await import("./lib/note.mjs");
-      const { validateNote } = await import("./lib/schema.mjs");
-      const files = args.filter((a) => !a.startsWith("--"));
-      if (!files.length) throw new Error("usage: validate <path> [path...] [--strict]");
-
-      let total = 0;
-      for (const file of files) {
-        let findings;
-        let type;
-        try {
-          ({ type, findings } = validateNote(parseNote(read(file, "utf8"))));
-        } catch (err) {
-          console.log(`${file}: unreadable — ${err.message}`);
-          total += 1;
-          continue;
-        }
-        if (!findings.length) {
-          console.log(`${file}: ok (${type})`);
-          continue;
-        }
-        console.log(`${file}${type ? ` (${type})` : ""}`);
-        for (const f of findings) console.log(`  warn  ${f.field}: ${f.message}`);
-        total += findings.length;
-      }
-      if (total) console.log(`
-${total} finding(s) — none of them block anything.`);
-      if (total && flag("--strict")) process.exitCode = 1;
-      return;
-    }
-
-    case "new": {
-      const { templateFor } = await import("./lib/schema.mjs");
-      const type = positional(0);
-      if (!type) throw new Error("usage: new <decision|session|lesson> [title]");
-      console.log(templateFor(type, positional(1) ?? "<title>"));
       return;
     }
 
@@ -320,43 +270,13 @@ ${total} finding(s) — none of them block anything.`);
       return;
     }
 
-    case "notes": {
-      // Needs no database and no dependencies: notes are Markdown, so this
-      // works on a machine where setup never ran.
-      const vault = resolveVault();
-      if (!vault) throw new Error("vault not found (WORKHUB_VAULT / cwd / ~/.workhub/config.json)");
-      const valued = new Set(["--type", "--status", "--limit"]);
-      const terms = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1]));
-      const { searchNotes } = await import("./lib/store.mjs");
-      const { formatNotes } = await import("./lib/format.mjs");
-      const filters = { type: option("--type", undefined), status: option("--status", undefined) };
-      const hits = searchNotes(vault, {
-        text: terms.join(" "),
-        ...filters,
-        all: flag("--all"),
-        archive: flag("--archive"),
-      });
-      const limit = Number(option("--limit", "10"));
-      console.log(formatNotes(hits.slice(0, limit), { vault, total: hits.length, terms, filters }));
-      return;
-    }
-
     case "axes": {
-      // Markdown only, like `notes`: works before setup ever ran.
+      // Markdown only: works before setup ever ran.
       const vault = resolveVault();
       if (!vault) throw new Error("vault not found (WORKHUB_VAULT / cwd / ~/.workhub/config.json)");
       const { axisUsage } = await import("./lib/store.mjs");
       const { formatAxisUsage } = await import("./lib/format.mjs");
       console.log(formatAxisUsage(axisUsage(vault)));
-      return;
-    }
-
-    case "reflect-done": {
-      // The last step of the memory-reflect skill: stamp when it ran, so the
-      // brief stops asking for it for another week (T-0386).
-      const { markReflected } = await import("./lib/reflect.mjs");
-      const at = markReflected();
-      console.log(`reflect recorded at ${new Date(at * 1000).toISOString()}`);
       return;
     }
 
@@ -376,7 +296,7 @@ ${total} finding(s) — none of them block anything.`);
     default:
       console.error(`unknown command: ${command ?? "(none)"}`);
       console.error(
-        "commands: setup | status | capture | capture-json | brief | embed-pending | recall | recent | notes | reflect-done",
+        "commands: setup | status | capture | capture-json | brief | embed-pending | recall | recent | axes | doctor",
       );
       process.exitCode = 1;
   }

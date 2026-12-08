@@ -3,7 +3,7 @@
 //! A background scheduler periodically decides — with a **cheap mechanical
 //! scan, no agent/tokens** — whether the vault has housekeeping to do (stale
 //! inbox notes, or a drifted `tasks/archive/_index.md`). Only when there is
-//! work does it launch a headless agent to run the `kb-ingest --unattended` and
+//! work does it launch a headless agent to run the `wiki-ingest --unattended` and
 //! `kb-index` skills. The run is tracked so the UI can show progress, a stall,
 //! or a failure, and offer to resume the session interactively.
 //!

@@ -20,8 +20,6 @@ that wants neither should not have to give up the task board to say so.
 | `skills/memory-setup` | One-time machine setup |
 | `skills/memory-recall` | Explicit search over past conversations |
 | `skills/memory-doctor` | Is memory actually working? |
-| `skills/memory-reflect` | Promote what a session learned into durable notes |
-| `skills/memory-tidy` | Forgetting, on purpose: caps, merges, archiving |
 | `lib/` | The two small pieces copied from the `workhub` plugin (see below) |
 
 ## Setup
@@ -85,14 +83,6 @@ answer. What a session is expected to read and write is the vault's wiki, whose
 rules live in the vault (`CLAUDE.md`, `memory/wiki/SCHEMA.md`). The tasks in
 progress and the pre-compaction checkpoint belong to the `workhub` plugin,
 which needs no setup or database for either (T-1652).
-
-Promotion itself is deliberate (`memory-reflect`), and so is forgetting
-(`memory-tidy`). The line between what happens on its own and what is proposed
-is reversibility, not importance: writing a new note and archiving an old one
-are both undoable, so they need no permission; rewriting one, merging two, or
-touching `identity/` are not, so they are proposed. **Everything done without
-asking is reported** — something that changes the record silently is
-indistinguishable from something that is broken.
 
 ## Health
 

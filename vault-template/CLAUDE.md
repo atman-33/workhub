@@ -18,7 +18,7 @@ is touched: `tasks.md`, `projects.md`, `backlog.md`, `schedules.md`,
 | `knowledge/` | human + AI | the owner's reference material, one topic folder per theme; nothing injects it |
 | `memory/` | human + AI | everything durable an agent knows: `identity/`, `wiki/`, `sources/` (see Wiki) |
 | `strategy/` | human + AI | `north-star/` (where they head), `current/` (where they are), `bottlenecks/` (what blocks them); `/strategist` reads it |
-| `inbox/` | human + AI | raw input; classify with `/kb-ingest` |
+| `inbox/` | human + AI | raw input; take in with `/wiki-ingest` |
 | `journal/` | human | agents read it, and leave it where it is |
 | `archive/` | human + AI | completed or inactive material |
 | `templates/` | human | note templates, including the `project/` scaffold |
@@ -94,11 +94,13 @@ Read `memory/wiki/SCHEMA.md` before writing a page: it has the page format.
 
 ## Knowledge workflow
 
-Humans drop raw notes into `inbox/`; `/kb-ingest` classifies them into
-`projects/` / `knowledge/` / `archive/`, proposes tasks for actionable items,
-and maintains the zone `_index.md` files. `/kb-query` searches and synthesizes,
-`/kb-lint` health-checks, `/kb-index` repairs indexes. The activity log is
-`memory/wiki/log.md`.
+Three operations keep the wiki. `/wiki-ingest` takes material in: an outside
+source is saved to `memory/sources/` and folded into pages, and the owner's own
+notes in `inbox/` are filed into `projects/` / `knowledge/` / `archive/` without
+being copied into the wiki. `/wiki-query` answers from the wiki and writes good
+answers back; `task-report` does the same at the end of a task. `/wiki-lint`
+health-checks. `/kb-index` repairs the zone `_index.md` files. The activity log
+is `memory/wiki/log.md`.
 
 ## Tasks
 

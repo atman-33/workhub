@@ -11,16 +11,16 @@ the manner of an architecture review: **survey** (read-only), **report**
 (numbered candidates, nothing changed), **fix** (only the candidates the owner
 picks).
 
-## How this differs from `kb-lint`
+## How this differs from `wiki-lint`
 
-`kb-lint` is a vault-wide health check: index drift, orphans, tags,
+`wiki-lint` is a vault-wide health check: links, orphans, index drift,
 frontmatter, stale files, decision-policy size. It asks "is this file
 well-formed and linked?". This skill asks "is this document in the right
 place, and can a reader find it?" for **one project**. It is a different
-question, so it is a separate skill rather than a `kb-lint` mode.
+question, so it is a separate skill rather than a `wiki-lint` mode.
 
 Shared ground is only broken links and `_index.md` drift. Check those two
-within the project, and point at `/kb-lint` for vault-wide results instead of
+within the project, and point at `/wiki-lint` for vault-wide results instead of
 repeating its other checks (tags, frontmatter, inbox pileup, decision policy).
 
 ## Ground rules
@@ -145,8 +145,8 @@ Skip a category that cannot apply and say so in one line.
      `_index.md` (`/kb-index` repairs it).
 4. Re-check links in the touched files. Report what moved, which links were
    rewritten, and what remains open.
-5. Append to `_ai/logs/kb-log.md`:
-   `[date] project-docs-audit | <slug> | candidates N | fixed N`.
+5. Append to `memory/wiki/log.md`:
+   `## [date] lint | project-docs-audit <slug>`, then a line with the counts.
 6. Do not commit unless the owner asked.
 
 ## Re-running

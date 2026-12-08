@@ -19,7 +19,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Name of the file, under `ai_state_dir(vault)`, where the kb-ingest skill
+/// Name of the file, under `ai_state_dir(vault)`, where the wiki-ingest skill
 /// records the notes it declined to file itself.
 const PENDING_FILE_NAME: &str = "tidy-pending.json";
 
