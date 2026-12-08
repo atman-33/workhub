@@ -1,7 +1,7 @@
 # Inbox
 
 Landing zone for raw input. Drop new notes, clippings, and ideas here without
-worrying about structure — run `/kb-ingest` to classify them into
+worrying about structure — run `/wiki-ingest` to file them into
 `projects/`, `knowledge/`, or `archive/` (and to turn actionable items into
 tasks).
 

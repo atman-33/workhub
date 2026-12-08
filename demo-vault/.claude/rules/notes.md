@@ -3,8 +3,14 @@ paths:
   - "projects/**"
   - "knowledge/**"
   - "archive/**"
+  - "memory/wiki/**"
+  - "memory/sources/**"
 ---
 # Note Conventions (projects / knowledge / archive)
+
+`memory/wiki/` and `memory/sources/` follow `memory/wiki/SCHEMA.md`: read it
+before writing there. Its frontmatter and page format apply instead of the
+ones below.
 
 ## Frontmatter
 
@@ -46,4 +52,5 @@ tagged `#proj/workhub` surfaces when querying that project.
 - Zone indexes: `projects/_index.md`, `knowledge/_index.md`,
   `archive/_index.md` (~10-20 lines each). Update the relevant one when
   adding, moving, or archiving notes.
-- Append to `_ai/logs/kb-log.md` for every ingest, lint, or index operation.
+- Append to `memory/wiki/log.md` for every ingest, lint, or index operation
+  (format in `memory/wiki/SCHEMA.md`).
