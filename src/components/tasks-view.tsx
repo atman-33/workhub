@@ -402,8 +402,8 @@ export function TasksView({
   );
 
   // Waiting is derived from the predecessors' status on every render, never
-  // stored: it clears by itself the moment they reach Done. Computed over the
-  // whole board, not `visible`, so a filter cannot hide a predecessor.
+  // stored: it clears by itself the moment they reach Review or Done. Computed
+  // over the whole board, not `visible`, so a filter cannot hide a predecessor.
   const waiting = useMemo(() => {
     const map = new Map<string, Task[]>();
     for (const task of tasks) {

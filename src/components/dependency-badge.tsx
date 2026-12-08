@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Task } from "@/types";
 
 interface Props {
-  /** Predecessors that are not done yet — never empty. */
+  /** Predecessors not yet in review or done — never empty. */
   waiting: readonly Task[];
   className?: string;
 }
@@ -16,7 +16,8 @@ interface Props {
  *
  * It is deliberately not the blocked badge. Blocked is a flag a person sets
  * for an external wait and stays until they clear it; this one is derived from
- * the predecessors' status and disappears on its own when they reach `done`.
+ * the predecessors' status and disappears on its own when they reach `review`
+ * or `done`.
  * Different glyph (a link, not 🛑) and greyscale, since colour on a card
  * belongs to priority.
  */

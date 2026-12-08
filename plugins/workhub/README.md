@@ -12,7 +12,7 @@ workhub Obsidian vault.
 | `task-start` | Mark a task `doing`, load its body as working context, resolve the target repository |
 | `task-report` | Record results: raw report to `_ai/logs/`, polished notes to `projects/`/`knowledge/`, update the task's `## Results` and set `status: review` |
 | `task-handoff` | Recommend continuing a freshly filed task here or in a new session, and hand it off as a Claude Desktop chip (`spawn_task`) |
-| `task-chain` | Run an ordered list of tasks back to back, one subagent per task; the owner picks up front how `depends_on`, `confirm: true` and PR merging are handled |
+| `task-chain` | Run an ordered list of tasks back to back, one subagent per task; the owner picks up front how `confirm: true` and PR merging are handled |
 | `task-orchestrate` | Triage many tasks, within one project or across several: advise on order, parallelism and worktree use, then dispatch the approved ones through `task-handoff` / `task-chain` |
 | `vault-init` | Expand `vault-template/` into a new workhub vault |
 | `auto-memory-to-wiki` | Move this machine's Claude Code auto-memory into the wiki, one home per entry, with a mapping table in `_ai/logs/` |

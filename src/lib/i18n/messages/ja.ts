@@ -159,10 +159,10 @@ export const ja: Partial<Record<MessageKey, string>> = {
   "task.blocked.clickToEdit": "クリックで理由を編集",
 
   "task.dependency.waiting": "{ids} 待ち",
-  "task.dependency.waitingTooltip": "次のタスクが完了するまで着手できません:",
-  "task.dependency.startTitle": "先行タスクが完了していません",
+  "task.dependency.waitingTooltip": "次のタスクがレビューか完了になるまで着手できません:",
+  "task.dependency.startTitle": "先行タスクがまだレビューに達していません",
   "task.dependency.startDescription":
-    "{id} は未完了の先行タスクに依存しています。いま着手すると、その順序を飛ばすことになります。",
+    "{id} は、まだレビューにも完了にもなっていない先行タスクに依存しています。いま着手すると、その順序を飛ばすことになります。",
   "task.dependency.startAnyway": "それでも着手",
 
   "task.blockedDialog.editTitle": "ブロック理由を編集",
@@ -316,7 +316,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
   "taskEditor.field.tagsPlaceholder": "feature, bug",
   "taskEditor.field.dependsOn": "先行タスク",
   "taskEditor.field.dependsOnDescription":
-    "このタスクの着手前に完了している必要があるタスク。完了すると自動で解消されます。",
+    "このタスクの着手前にレビューか完了になっている必要があるタスク。そうなると自動で解消されます。",
   "taskEditor.field.dependsOnAdd": "先行タスクを追加…",
   "taskEditor.field.dependsOnEmpty": "追加できるタスクがありません（循環になるものは除外）",
   "taskEditor.field.dependsOnRemove": "{id} を外す",

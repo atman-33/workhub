@@ -210,9 +210,9 @@ the wiki for everything else.
 
 - Move a task's status `todo → doing → review`; the owner sets `done` in the
   app.
-- Start a task only when its `depends_on` predecessors are `done`. `task-cli
-  start` refuses otherwise and lists them: tell the owner, and leave `--force`
-  to them.
+- Start a task only when its `depends_on` predecessors are `review` or `done`
+  (`task-start` says which branch to cut from). `task-cli start` refuses
+  otherwise and lists them: tell the owner, and leave `--force` to them.
 - Change only `status`, `updated`, `## Plan` (plan-first tasks, before
   implementation) and `## Results` in a task file; preserve the rest.
 - Append to an approved `## Plan` and say so; it is the owner's approval

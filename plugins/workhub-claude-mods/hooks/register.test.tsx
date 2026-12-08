@@ -458,6 +458,18 @@ test('predecessors that are all done leave no mark', async ($, on) => {
   await ui.unmount()
 })
 
+test('a predecessor in review leaves no mark', async ($, on) => {
+  stubDeps(on)
+  depFiles['T-0012 l.md'] = file('T-0012', 'handed over', 'review')
+  depFiles['T-0013 m.md'] = file('T-0013', 'waits on review', 'todo', 'depends_on: [T-0012]' + NL)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const texts = await textList(ui)
+  delete depFiles['T-0012 l.md']
+  delete depFiles['T-0013 m.md']
+  expect(texts.filter((t: string) => t.startsWith('T-0012')).length).toBe(0)
+  await ui.unmount()
+})
+
 test('a blocked task shows the days and its note after the title', async ($, on) => {
   stubDeps(on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })

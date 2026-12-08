@@ -19,20 +19,17 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
 ## Steps
 
 1. **Preflight.** `TC preflight <ids in order>` returns per task its status,
-   `confirm`, and each open predecessor labelled `earlier` (in the chain),
-   `later` or `outside`. Fix every `problem` first — drop the task, reorder, or
-   ask the owner to unblock it. A chain with a problem does not start. Done when
-   no task reports a problem.
+   `confirm`, and each predecessor labelled `satisfied` (`review`, `done`
+   or not found), `earlier` (open, in the chain before it), `later` or
+   `outside`. An `earlier` predecessor needs nothing: the chain runs it first,
+   and once it reaches `review` it no longer holds the next task. Fix every
+   `problem` first — drop the task, reorder, or ask the owner to unblock it. A
+   chain with a problem does not start. Done when no task reports a problem.
 
 2. **Ask the owner once, up front.** Put each choice with a recommendation and
-   its reason (decision policy first). Never start a task before all four are
+   its reason (decision policy first). Never start a task before all three are
    answered:
 
-   - **`depends_on` on an `earlier` task:** *detach* it for the run (recommended:
-     the orchestrator already holds the order, and the original list is
-     restored at the end) or *stop* the chain before that task. Never use
-     `task-cli start --force`: only the owner may allow it, and an agent
-     passing it is refused.
    - **`confirm: true` task:** *relay* (recommended: a subagent drafts the
      plan, the owner approves it here), *delegate* (the orchestrator approves
      the plan against the task's `## Description`; for low-risk, easily
@@ -41,9 +38,11 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
      Without it the chain stops after the first task that opens a PR.
    - **Limit:** the number of tasks to run unattended (default 5).
 
-3. **Initialise.** `TC init <ids> --max <n> [--merge] [--detach <ids>]
-   [--delegate <ids>]`. This detaches the chosen `depends_on` and records the
-   originals.
+   Never use `task-cli start --force`: only the owner may allow it, and an
+   agent passing it is refused.
+
+3. **Initialise.** `TC init <ids> --max <n> [--merge] [--delegate <ids>]`. This
+   records the chain and the owner's choices; it changes no task file.
 
 4. **Run the loop.** `TC next` names the next task, its `confirm` mode and
    whether to merge. Dispatch one subagent (`general-purpose`, foreground) with:
@@ -73,7 +72,7 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
    put it to the owner, then resume. After a failure or stop `TC next` returns
    no task, so no further task starts.
 
-6. **Finish.** `TC finish` restores every detached `depends_on`. Report to the
+6. **Finish.** `TC finish` closes the chain. Report to the
    owner: each task's outcome, open PRs, and what remains. Resuming is a fresh
    `task-chain` with the remaining ids.
 

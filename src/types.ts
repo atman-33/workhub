@@ -902,7 +902,7 @@ export interface Task {
   blocked_note: string;
   /** `YYYY-MM-DD` the task became blocked, for the stalled-days badge. */
   blocked_since: string;
-  /** Ids of tasks that must be `done` before this one can start. Not a flag
+  /** Ids of tasks that must be `review` or `done` before this one can start. Not a flag
    * anyone sets by hand: whether the task is waiting is derived from the
    * predecessors' status (see `lib/task-dependencies.ts`). */
   depends_on: string[];

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dependencyCandidates, unresolvedDeps, wouldCreateCycle } from "@/lib/task-dependencies";
+import { translate } from "@/lib/i18n";
+import {
+  dependencyCandidates,
+  isDependencySatisfied,
+  unresolvedDeps,
+  wouldCreateCycle,
+} from "@/lib/task-dependencies";
 import type { Task } from "@/types";
 
 function task(id: string, status: Task["status"], depends_on: string[] = []): Task {
@@ -31,15 +37,31 @@ function task(id: string, status: Task["status"], depends_on: string[] = []): Ta
 }
 
 describe("unresolvedDeps", () => {
-  it("lists predecessors that are not done", () => {
-    const all = [task("T-1", "doing"), task("T-2", "review"), task("T-3", "done")];
-    const waiting = task("T-4", "todo", ["T-1", "T-2", "T-3"]);
-    expect(unresolvedDeps(waiting, all).map((t) => t.id)).toEqual(["T-1", "T-2"]);
+  it("lists predecessors that are neither review nor done, in order", () => {
+    const all = [
+      task("T-1", "doing"),
+      task("T-2", "review"),
+      task("T-3", "done"),
+      task("T-5", "todo"),
+      task("T-6", "inbox"),
+    ];
+    const waiting = task("T-9", "todo", ["T-1", "T-2", "T-3", "T-5", "T-6", "T-404"]);
+    expect(unresolvedDeps(waiting, all).map((t) => t.id)).toEqual(["T-1", "T-5", "T-6"]);
   });
 
-  it("clears itself once every predecessor is done", () => {
-    const all = [task("T-1", "done"), task("T-2", "done")];
+  it("clears itself once every predecessor is review or done", () => {
+    const all = [task("T-1", "review"), task("T-2", "done")];
     expect(unresolvedDeps(task("T-3", "todo", ["T-1", "T-2"]), all)).toEqual([]);
+  });
+
+  it("judges an archived predecessor by its status", () => {
+    const all = [
+      { ...task("T-1", "doing"), archived: true },
+      { ...task("T-2", "review"), archived: true },
+    ];
+    expect(unresolvedDeps(task("T-3", "todo", ["T-1", "T-2"]), all).map((t) => t.id)).toEqual([
+      "T-1",
+    ]);
   });
 
   it("ignores an id that matches no task", () => {
@@ -57,6 +79,45 @@ describe("unresolvedDeps", () => {
   it("does not look at the task's own status", () => {
     const all = [task("T-1", "doing")];
     expect(unresolvedDeps(task("T-2", "done", ["T-1"]), all).map((t) => t.id)).toEqual(["T-1"]);
+  });
+});
+
+describe("isDependencySatisfied", () => {
+  it("treats review and done as satisfied and the rest as open", () => {
+    expect(isDependencySatisfied("review")).toBe(true);
+    expect(isDependencySatisfied("done")).toBe(true);
+    expect(isDependencySatisfied("inbox")).toBe(false);
+    expect(isDependencySatisfied("todo")).toBe(false);
+    expect(isDependencySatisfied("doing")).toBe(false);
+  });
+});
+
+describe("dependency wording", () => {
+  it("names review or done in both languages", () => {
+    expect(translate("en", "task.dependency.waitingTooltip")).toBe(
+      "Cannot start until these tasks reach Review or Done:",
+    );
+    expect(translate("ja", "task.dependency.waitingTooltip")).toBe(
+      "次のタスクがレビューか完了になるまで着手できません:",
+    );
+    expect(translate("en", "task.dependency.startTitle")).toBe(
+      "Predecessor tasks have not reached Review",
+    );
+    expect(translate("ja", "task.dependency.startTitle")).toBe(
+      "先行タスクがまだレビューに達していません",
+    );
+    expect(translate("en", "task.dependency.startDescription", { id: "T-1" })).toBe(
+      "T-1 depends on tasks that have not reached Review or Done yet. Starting it now skips that order.",
+    );
+    expect(translate("ja", "task.dependency.startDescription", { id: "T-1" })).toBe(
+      "T-1 は、まだレビューにも完了にもなっていない先行タスクに依存しています。いま着手すると、その順序を飛ばすことになります。",
+    );
+    expect(translate("en", "taskEditor.field.dependsOnDescription")).toBe(
+      "Tasks that must reach Review or Done before this one can start. Clears by itself when they do.",
+    );
+    expect(translate("ja", "taskEditor.field.dependsOnDescription")).toBe(
+      "このタスクの着手前にレビューか完了になっている必要があるタスク。そうなると自動で解消されます。",
+    );
   });
 });
 

@@ -44,10 +44,11 @@ blocked_since: 2026-08-06
                     # optional; when the wait started, only while blocked. The
                     # board counts the days from it
 depends_on: [T-0012, T-0034]
-                    # optional; absent = none. Tasks that must be `done` before
-                    # this one can start. Not `blocked`: nobody sets a wait by
-                    # hand — it is derived from those tasks' `status` and
-                    # clears by itself when they are done. A loop is refused
+                    # optional; absent = none. Tasks that must reach `review`
+                    # or `done` before this one can start. Not `blocked`:
+                    # nobody sets a wait by hand — it is derived from those
+                    # tasks' `status` and clears by itself when they get
+                    # there. A loop is refused
 created: 2026-07-10
 updated: 2026-07-10
 completed: 2026-07-12 15:04

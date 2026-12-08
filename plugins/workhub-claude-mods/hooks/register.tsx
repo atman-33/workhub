@@ -15,7 +15,7 @@ type Task = {
   blockedNote: string
   blockedSince: string // YYYY-MM-DD, empty when unknown
   dependsOn: string[]
-  waitingOn: string[] // predecessors that are not done yet, filled in by load()
+  waitingOn: string[] // predecessors not yet in review or done, filled in by load()
   completed: string
   project: string
   backlog: string
@@ -171,13 +171,15 @@ async function load($: any, vault: string): Promise<{ tasks: Task[]; today: stri
         }),
       )
     ).filter((t): t is Task => t !== undefined)
-    // Waiting is derived, never stored: a predecessor that is not done holds the
-    // task. An id that matches no task (archived, deleted) is ignored.
+    // Waiting is derived, never stored: a predecessor not yet in review or done
+    // holds the task. An id that matches no task (archived, deleted) is
+    // ignored.
+    // Same rule as satisfies_dependency (tasks.rs), isDependencySatisfied (task-dependencies.ts) and satisfiesDependency (workhub lib/task-deps.mjs).
     const byId = new Map(tasks.map(t => [t.id, t]))
     for (const t of tasks) {
       t.waitingOn = t.dependsOn.filter(id => {
         const dep = byId.get(id)
-        return dep !== undefined && dep.status !== 'done'
+        return dep !== undefined && dep.status !== 'review' && dep.status !== 'done'
       })
     }
     return { tasks, today }

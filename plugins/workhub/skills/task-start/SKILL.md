@@ -23,10 +23,14 @@ argument-hint: "<task-id>"
    The CLI refuses `review`/`done` tasks — report and stop in that case.
 
    **A task with open predecessors is not started either.** When it has
-   `depends_on` and any of those tasks is not `done`, the CLI exits non-zero,
-   lists them and writes nothing. Report the predecessors to the owner and
-   stop. Pass `--force` only when the owner has said in chat to start it
-   anyway — never on your own, and never to get around the error.
+   `depends_on` and any of those tasks is not `review` or `done`, the CLI
+   exits non-zero, lists them and writes nothing. Report the predecessors to
+   the owner and stop. Pass `--force` only when the owner has said in chat to
+   start it anyway — never on your own, and never to get around the error.
+
+   A predecessor in `review` does not hold the task, but its work may not be
+   merged yet: the CLI prints a `review predecessor: <id> <title> — …` line
+   for each one. Keep those lines; step 7 uses them to choose the branch base.
 
    *Fallback (no node, or script missing):* edit the task file by hand —
    set `status: doing` and `updated: <today>` in the frontmatter (preserve
@@ -215,6 +219,18 @@ argument-hint: "<task-id>"
      `chore` — never `feat` — the task id is lowercase, and the slug is two to
      four lowercase words joined by hyphens (`feature/t-0456-battle-core`).
      Worktree mode keeps its own `task/<task-id>` branch from step 5.
+   - **Branch base when a predecessor is in `review`.** For each
+     `review predecessor:` line from step 1, find that task's branch (its
+     `## Results`, or `git -C <repo> branch -a --list "*<task-id-lowercase>*"`),
+     run `git -C <repo> fetch`, and check
+     `git -C <repo> merge-base --is-ancestor <branch> origin/main` — exit 0
+     means it is merged. If it is not merged, cut this task's branch from that
+     branch instead of from `main` (in worktree mode, add it as the start point
+     at the end of step 5's `git worktree add` command), and say in the PR
+     which branch it builds on. If it is merged, or no branch is found, cut
+     from the latest `main` as usual. If two or more are unmerged on different
+     branches, stop and ask the owner, recommending that the earlier PR be
+     merged first.
 
 ## Handing information to another session
 

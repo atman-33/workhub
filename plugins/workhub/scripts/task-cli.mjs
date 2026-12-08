@@ -44,6 +44,7 @@ import {
   writeMarker,
 } from "../lib/session-marker.mjs";
 import { projectLabel, sessionName, taskSessionName } from "../lib/session-name.mjs";
+import { satisfiesDependency } from "../lib/task-deps.mjs";
 
 // ---------------------------------------------------------------------
 // vault resolution
@@ -495,12 +496,12 @@ function setDeps(task, deps) {
   task.extra = deps.length ? [...keep, `depends_on: ${renderTags(deps)}`] : keep;
 }
 
-/** Predecessors not finished yet. `done` (archived or not) and ids that match
- *  no task count as resolved, like the app. */
+/** Predecessors not finished yet. `review` or `done` (archived or not) and ids
+ *  that match no task count as resolved, like the app. */
 function unresolvedDeps(task, all) {
   return depsOf(task)
     .map((d) => all.find((t) => t.id === d))
-    .filter((t) => t && t.status !== "done");
+    .filter((t) => t && !satisfiesDependency(t.status));
 }
 
 function wouldCreateCycle(id, deps, all) {
@@ -725,7 +726,8 @@ function cmdStart(vault, id, flags) {
   if (task.status === "review" || task.status === "done") {
     fail(`task ${id} is '${task.status}' — only inbox/todo/doing tasks can be started`);
   }
-  checkStartable(task, scanTasks(vault), flags);
+  const all = scanTasks(vault);
+  checkStartable(task, all, flags);
   task.status = "doing";
   task.updated = today();
   writeTaskFile(task);
@@ -747,6 +749,13 @@ function cmdStart(vault, id, flags) {
   regenerateIndex(vault);
   console.log(`started ${task.id} (status: doing) — ${task.file}`);
   console.log(`session name: ${taskSessionName(vault, task.id)}`);
+  for (const dep of depsOf(task).map((d) => all.find((t) => t.id === d))) {
+    if (dep?.status === "review") {
+      console.log(
+        `review predecessor: ${dep.id} ${dep.title} — if its branch is not merged yet, cut this task's branch from it, not from main`,
+      );
+    }
+  }
 }
 
 /** Prints a session name and writes nothing: for a parent naming a child. */
