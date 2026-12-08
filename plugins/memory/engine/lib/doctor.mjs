@@ -10,7 +10,7 @@
 // crashes on a broken install is no use on precisely the install that needs it.
 import { existsSync, statSync } from "node:fs";
 import { readCaptureState, queuedCount } from "./capture.mjs";
-import { capFindings, hasStore, readLayer } from "./store.mjs";
+import { capFindings, hasStore, readLayer, wikiPages } from "./store.mjs";
 import {
   ENGINE_VERSION,
   dbPathForVault,
@@ -245,9 +245,7 @@ function checkStore(vault) {
       ),
     ];
   }
-  const counts = ["identity", "notes", "episodes"]
-    .map((layer) => `${layer} ${readLayer(vault, layer).length}`)
-    .join(", ");
+  const counts = `identity ${readLayer(vault, "identity").length}, wiki pages ${wikiPages(vault).length}`;
   const checks = [check("memory store", "ok", counts)];
   for (const finding of capFindings(vault)) {
     checks.push(check(`cap: ${finding.cap}`, "warn", finding.detail, finding.fix));

@@ -116,23 +116,52 @@ argument-hint: "<task-id>"
    Then run `task-handoff` on each follow-up filed for an agent. It puts the
    choice of continuing here or starting a fresh session to the owner, with a
    recommendation — a fresh session by default.
-6. **Feed the owner's judgement calls back.** If the owner settled anything
-   during this task — a question you put to them, a correction to your
-   approach, a preference they stated in passing — record the rule it
-   establishes:
-   - a one-off call → `<vault>/memory/notes/`, under `## Decisions`
-     (`- <date> <task-id> <the rule>` with `(from: <the question>)` on the
-     next line). This file has no size limit; it is grepped, not read.
+6. **Write back to the wiki.** The end of a task is when what it taught is
+   clearest, and this step is the wiki's main intake. Read
+   `<vault>/memory/wiki/SCHEMA.md` first.
+
+   Go through what this task settled or found out:
+
+   - decisions with their reason and the options turned down, including every
+     call the owner made: a question you asked, a correction to your approach;
+   - the cause of a failure, and what to do differently;
+   - facts about the environment or tools that took effort to find;
+   - how something now works, where a page says otherwise.
+
+   For each, find the home by **scope**:
+
+   | Scope | Home |
+   |---|---|
+   | one project | its `projects/NNNN-<project>/design/<area>/` |
+   | several projects, environment, tools, how the owner works | `<vault>/memory/wiki/<topic>/` |
+   | a constraint on particular code | that repository's `.claude/rules/` (see `capture-rule`) |
+
+   Search that home first and **update the page that covers the subject**;
+   create one only when none does. Rewrite the current understanding (in a
+   `design/` note, the spec section) and add a `## History` line:
+   `- <date> [decision|lesson|fact|hypothesis] <content>. (<task-id>)`. Edit the
+   lines that change rather than rewriting the page. Link it under
+   `## Related`, then append one entry to `<vault>/memory/wiki/log.md`:
+
+   ```
+   ## [<date>] query | <task-id> write-back
+   Updated <page>, created <page>.
+   ```
+
+   Two kinds of call also, or instead, change the owner's policy:
+
    - a standing leaning → `<vault>/memory/identity/decision-policy.md`'s
-     `## Preferences`.
+     `## Preferences`;
    - an axis the same reasoning has now applied twice → that note's
      `## Promoted rules`. Any new entry opens with the next unused `P-NN` and
      passes the admission test at the top of the policy. The policy holds 50
      entries of 3 lines at most; a 51st arrives by merging or dropping one,
      never by appending.
 
-   Say in the report which lines you added and where. This is what stops the
-   next task asking the same question.
+   Leave out progress (that is `## Results`), command output, restatements of
+   rules and anything unverified that is not marked `[hypothesis]`. A task that
+   taught nothing writes nothing; say so. List in the report which pages and
+   lines you added.
 7. **Close out the status** with the bundled CLI (preferred — it sets
    `status: review` + `updated`, clears every session marker pointing at the
    task, and refreshes the index in one step):

@@ -15,15 +15,15 @@ workhub Obsidian vault.
 | `task-chain` | Run an ordered list of tasks back to back, one subagent per task; the owner picks up front how `depends_on`, `confirm: true` and PR merging are handled |
 | `task-orchestrate` | Triage many tasks, within one project or across several: advise on order, parallelism and worktree use, then dispatch the approved ones through `task-handoff` / `task-chain` |
 | `vault-init` | Expand `vault-template/` into a new workhub vault |
-| `kb-ingest` | Classify notes from `inbox/` into `projects/`/`knowledge/`/`archive/`, propose tasks for actionable items, link and index |
-| `kb-query` | Search the vault and synthesize answers across notes, citing sources with wikilinks |
-| `kb-lint` | Health check: orphan notes, broken links, index drift, tag issues, stale content |
+| `wiki-ingest` | Take material in: an outside source goes to `memory/sources/` and into the wiki; the owner's own `inbox/` notes are filed into `projects/`/`knowledge/`/`archive/`, with tasks proposed for actionable items |
+| `wiki-query` | Answer from the wiki, then sources, then past conversations, and write good answers back as pages |
+| `wiki-lint` | Health check: broken links, orphans, contradictions, stale statements, duplicates; fixes the safe ones and logs the rest as proposals |
 | `project-docs-audit` | Audit where one project keeps its documents: misplaced design notes, missing area indexes, stale drafts, overlaps, broken links. Reports numbered candidates, fixes only the ones picked |
 | `kb-index` | Update the zone `_index.md` files (smart diff by default, `--full` rebuild) |
 | `vault-migrate` | Migrate another Obsidian vault into the workhub vault — copy-only, with scripted delta-zero verification (user-invoked only) |
 | `setup-project-context` | Scaffold or show `.claude/project-context.json` — the file the harness hooks below read (user-invoked only) |
 | `setup-rules-ex` | Scaffold the `rules-ex` extended-rules infrastructure the `inject-extended-rules` hook reads (user-invoked only) |
-| `capture-rule` | Route a durable insight by *when it has to arrive*: a repo's `.claude/rules` or the harness's `rules-ex` when it must fire on touching a path, the vault's `memory/notes/` otherwise |
+| `capture-rule` | Route a durable insight by *when it has to arrive*: a repo's `.claude/rules` or the harness's `rules-ex` when it must fire on touching a path, the vault's wiki otherwise |
 
 The last three live here rather than in `engineering` because every file they
 write is read by this plugin's harness hooks: a setup step for a required
