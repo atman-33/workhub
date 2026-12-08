@@ -32,13 +32,15 @@ Never delete, never rename a page to tidy up (links resolve by name), and leave
 The script is `scripts/wiki-check.mjs` beside this file:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/wiki-lint/scripts/wiki-check.mjs" --vault <vault>
+node "${CLAUDE_PLUGIN_ROOT}/skills/wiki-lint/scripts/wiki-check.mjs" --vault <vault> --zones
 ```
 
 It reports `BROKEN_LINK`, `ORPHAN`, `MISSING_SUMMARY`, `MISSING_TAGS`,
 `MISSING_SECTION`, `STALE` (not updated for 180 days), `HYPOTHESIS` (unverified
 lines) and `DUPLICATE_NAME`. `design/` notes are checked for links and orphans
-only.
+only. `--zones` adds broken links and untagged orphans in the rest of
+`projects/`, `knowledge/` and `archive/`: report those, and leave notes in the
+owner's zones as they are.
 
 ## 2. Reading checks
 

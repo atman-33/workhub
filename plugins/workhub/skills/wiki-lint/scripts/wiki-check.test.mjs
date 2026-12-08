@@ -64,6 +64,16 @@ describe("checkWiki", () => {
     ]);
   });
 
+  it("checks the other zones for broken links and untagged orphans only when asked", () => {
+    write("knowledge/x/tagged.md", "---\ntags: [a]\n---\n[[gone]]\n");
+    write("archive/lost.md", "# lost\n");
+    expect(issues()).toEqual([]);
+    expect(issues({ zones: true }).sort()).toEqual([
+      "BROKEN_LINK knowledge/x/tagged.md",
+      "ORPHAN archive/lost.md",
+    ]);
+  });
+
   it("reports stale pages, hypotheses and duplicate names", () => {
     write("memory/wiki/x/a.md", page("a", { extra: "- 2026-12-01 [hypothesis] maybe (T-0001)" }));
     write("memory/wiki/y/a.md", page("a"));

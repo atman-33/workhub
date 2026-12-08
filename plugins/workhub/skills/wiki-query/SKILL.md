@@ -11,11 +11,23 @@ Query is one of the wiki's three operations (with `wiki-ingest` and
 
 ## 1. Search, in this order
 
-Stop as soon as the question is answered.
+Pick the route by the kind of question, and stop as soon as it is answered.
 
-1. **Wiki frontmatter and titles**: `summary:`, `tags:` and titles in
-   `memory/wiki/`, and in `projects/NNNN-*/design/` for a project question.
-2. **Wiki bodies.** `## History` holds the settled calls and their reasons.
+1. **The wiki**: `memory/wiki/`, and `projects/NNNN-*/design/` for a project
+   question. `summary:`, `tags:` and titles first, then bodies. `## History`
+   holds the settled calls and their reasons.
+2. **The other zones**, by what is asked:
+
+   | Question about | Look in |
+   |---|---|
+   | task status, what is in flight | `_ai/index/tasks.json`, then `tasks/` |
+   | what happened in a period | `memory/wiki/log.md`, `journal/` |
+   | a project's plans, items and deliverables | `projects/NNNN-<name>/` (`README.md` first) |
+   | the owner's reference material | `knowledge/_index.md`, then `knowledge/` |
+   | finished or inactive work | `archive/` |
+   | what refers to a note | `[[name]]` across the vault |
+   | everything on a topic | its tag (`#proj/<name>`, `#topic/<name>`) across the vault |
+
 3. **Raw**: `memory/sources/` and `_ai/logs/`.
 4. **Past conversations**, only when 1-3 have no answer or the exact wording
    matters: the `memory-recall` skill. Skip this step when the `memory` plugin
@@ -29,17 +41,6 @@ grep -rniE "^(title|summary|tags):.*(term|語)" memory/wiki projects/*/design
 grep -rniE "term|語" memory/wiki projects/*/design
 grep "^## \[" memory/wiki/log.md | tail      # what changed recently
 ```
-
-The question may be about something other than agent knowledge. Then look where
-it lives instead:
-
-| Question about | Look in |
-|---|---|
-| the owner's reference material | `knowledge/_index.md`, then `knowledge/` |
-| a project's plans, items and deliverables | `projects/NNNN-<name>/` (`README.md` first) |
-| task status | `_ai/index/tasks.json` |
-| what happened in a period | `memory/wiki/log.md`, `journal/` |
-| what refers to a note | `[[name]]` across the vault |
 
 `inbox/**/README.md` files explain folders; leave them out of answers.
 

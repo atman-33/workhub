@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Mechanical wiki checks: what can be decided without reading for meaning.
 //
-//   node wiki-check.mjs [--vault <dir>] [--stale-days N] [--json]
+//   node wiki-check.mjs [--vault <dir>] [--stale-days N] [--zones] [--json]
 //
 // Checked pages: `memory/wiki/**` and `projects/*/design/**`. Link targets and
-// inbound links are resolved across the whole vault. Read-only; exit 1 when it
-// has findings, 0 when it has none.
+// inbound links are resolved across the whole vault. `--zones` also checks the
+// rest of `projects/`, `knowledge/` and `archive/` for broken links and
+// orphans. Read-only; exit 1 when it has findings, 0 when it has none.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,8 +69,9 @@ export function wikilinks(text) {
 
 const isWiki = (path) => path.startsWith("memory/wiki/");
 const isDesign = (path) => /^projects\/[^/]+\/design\//.test(path);
+const isZone = (path) => /^(projects|knowledge|archive)\//.test(path);
 
-export function checkWiki(vault, { staleDays = 180, now = Date.now() } = {}) {
+export function checkWiki(vault, { staleDays = 180, zones = false, now = Date.now() } = {}) {
   const files = listFiles(vault);
   const notes = new Map();
   for (const path of files) {
@@ -113,14 +115,21 @@ export function checkWiki(vault, { staleDays = 180, now = Date.now() } = {}) {
 
   for (const [path, note] of notes) {
     const wiki = isWiki(path);
-    if (!wiki && !isDesign(path)) continue;
+    const zone = !wiki && !isDesign(path) && zones && isZone(path);
+    if (!wiki && !isDesign(path) && !zone) continue;
     const name = basename(path);
     if (name === "log.md" || name === "SCHEMA.md") continue;
 
     for (const link of new Set(note.links)) {
       if (!targetsOf(link)) report("BROKEN_LINK", path, `[[${link}]]`);
     }
-    if (NOT_A_PAGE.has(name)) continue;
+    if (NOT_A_PAGE.has(name) || name === "_index.md") continue;
+
+    // A note in a zone is found by its tags too, so only an untagged one is lost.
+    if (zone) {
+      if (!inbound.has(path) && ![note.fields.tags ?? []].flat().filter(Boolean).length) report("ORPHAN", path);
+      continue;
+    }
 
     const outbound = note.links.some((link) => [...(targetsOf(link) ?? [])].some((t) => t !== path));
     if (!inbound.has(path) && !outbound) report("ORPHAN", path);
@@ -169,7 +178,10 @@ function main(argv) {
     console.error(`no memory/wiki/ under ${vault} — pass --vault <dir>`);
     process.exit(2);
   }
-  const findings = checkWiki(vault, { staleDays: Number(option("--stale-days", "180")) });
+  const findings = checkWiki(vault, {
+    staleDays: Number(option("--stale-days", "180")),
+    zones: argv.includes("--zones"),
+  });
   if (argv.includes("--json")) console.log(JSON.stringify(findings, null, 2));
   else if (!findings.length) console.log("wiki-check: no findings");
   else {

@@ -24,6 +24,11 @@ it is copied or summarized into the wiki. When the owner asks to put a point
 from their note on record, write that point only. When an item is not clearly
 one or the other, ask.
 
+When their note holds knowledge wider than one project (an environment trap, how
+to use a tool) and a wiki page covers that subject, add one link to the filed
+note under that page's `## Related`, and nothing else, so a grep still leads
+there.
+
 ## Source path
 
 1. **Save the original** as `memory/sources/YYYY-MM-DD-<slug>.<ext>`. It is

@@ -34,8 +34,9 @@ Arguments:
 ## Auto-file vs. defer
 
 Only the filing path runs unattended. A **source** (written elsewhere) is
-deferred with the reason `source: needs wiki update`: folding it into pages is
-judged with the owner.
+left in `inbox/` and goes through the deferred-items flow below with the reason
+`external source, waiting for ingest`: folding it into pages is judged with the
+owner.
 
 For each of the other candidates, run the normal READ → ANALYZE → PLAN
 classification, then:
