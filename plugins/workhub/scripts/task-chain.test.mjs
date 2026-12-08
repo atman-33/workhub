@@ -144,6 +144,16 @@ describe("init / mark / finish", () => {
     expect(JSON.parse(run("next")).next).toBe("T-0002");
   });
 
+  it("runs on to the next task without --merge once the first reaches review", () => {
+    run("init", "T-0001", "T-0002");
+    seed({ id: "T-0001", title: "a", status: "review" });
+    run("mark", "T-0001", "review");
+    const next = JSON.parse(run("next"));
+    expect(next.next).toBe("T-0002");
+    expect(next.merge).toBe(false);
+    expect(next.halted).toBeUndefined();
+  });
+
   it("refuses a chain longer than the limit", () => {
     expect(runFails("init", "T-0001", "T-0002", "--max", "1")).toMatch(/exceed the limit/);
   });

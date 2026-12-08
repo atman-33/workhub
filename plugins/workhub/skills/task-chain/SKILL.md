@@ -35,7 +35,10 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
      the plan against the task's `## Description`; for low-risk, easily
      reverted tasks the owner names), or *stop* before it.
    - **Merging:** whether each task's PR is merged before the next starts.
-     Without it the chain stops after the first task that opens a PR.
+     Without it the chain still runs on: a task whose predecessor is in
+     `review` with an unmerged branch cuts its branch from that branch
+     (`task-start` step 7), so the PRs stack and are merged in chain order
+     afterwards.
    - **Limit:** the number of tasks to run unattended (default 5).
 
    Never use `task-cli start --force`: only the owner may allow it, and an
@@ -57,7 +60,8 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
    ```
 
    Mode lines: for a plain task none. With `merge`: "Open the PR, merge it
-   without waiting for CI, then run task-report." For `confirm` *relay*, run two
+   without waiting for CI, then run task-report." Without `merge`: "Open the
+   PR against main and leave it unmerged." For `confirm` *relay*, run two
    subagents: the first "Draft the plan only; change nothing; reply with the
    plan." The orchestrator shows it to the owner in full and waits for approval;
    the second gets "Record this approved plan in the task's `## Plan` before any
@@ -73,7 +77,8 @@ State lives in `_ai/state/task-chain.json`, kept by `scripts/task-chain.mjs`
    no task, so no further task starts.
 
 6. **Finish.** `TC finish` closes the chain. Report to the
-   owner: each task's outcome, open PRs, and what remains. Resuming is a fresh
+   owner: each task's outcome, open PRs (to be merged in chain order), and what
+   remains. Resuming is a fresh
    `task-chain` with the remaining ids.
 
 ## What the owner accepts
