@@ -49,6 +49,9 @@ Recent changes: `grep "^## \[" memory/wiki/log.md | tail`.
 
 ## Page format
 
+For pages in `memory/wiki/`. A project's `design/` notes keep their own shape
+(see below).
+
 ```markdown
 ---
 title: <subject>
@@ -75,7 +78,7 @@ How it is now, as one integrated explanation.
 ```
 
 - `summary` and `tags` are how a page is found, so every page has both.
-- The three section headings stay in English, as written. The text under them
+- All three sections are required, and their headings stay in English, as written. The text under them
   follows the vault's Language setting.
 - `## Current understanding` is rewritten as the understanding changes. A
   change of substance also gets a `## History` line.
@@ -86,9 +89,14 @@ How it is now, as one integrated explanation.
 - `## Related` holds at least one `[[wikilink]]`. A page nothing links to and
   that links nowhere is an orphan.
 
-A project's `design/` note follows the same rule in its own shape: the spec
-section is the current understanding, rewritten in place, and the decision
-memo is the history. It keeps its own frontmatter and headings.
+### Project `design/` notes
+
+A `design/` note follows the same principle in its own shape: the spec section
+is the current understanding, rewritten in place, and the decision memo is the
+history. It keeps its own frontmatter and headings; leave them as they are.
+When a note has nowhere to record a settled call, add a `## History` section.
+The three fixed headings are not required there: a lint checks `design/` notes
+for orphans only, and checks for a missing `## Related` in `memory/wiki/` only.
 
 ## Names and links
 
