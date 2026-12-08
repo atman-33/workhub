@@ -85,7 +85,7 @@ export default {
       reason: reasons.join("; "),
       steps,
       left: notes
-        ? [`memory/notes/ — ${notes} note(s) waiting to be folded into wiki pages; nothing reads them as notes any more`]
+        ? [`memory/notes/ — ${notes} note(s) waiting to be folded into wiki pages with /memory-notes-to-wiki; nothing reads them as notes any more`]
         : [],
     };
   },
@@ -93,7 +93,7 @@ export default {
   verify(vault) {
     return [
       `${filesUnder(archiveDir(vault)).length} checkpoint(s) in archive/memory-episodes/`,
-      `${pendingNotes(vault)} note(s) in memory/notes/ waiting to be folded into the wiki`,
+      `${pendingNotes(vault)} note(s) in memory/notes/ waiting to be folded into the wiki (/memory-notes-to-wiki)`,
       existsSync(join(vault, "memory", "wiki", "SCHEMA.md"))
         ? "memory/wiki/SCHEMA.md is there"
         : "memory/wiki/SCHEMA.md is missing — apply the app's vault template update to get it",
