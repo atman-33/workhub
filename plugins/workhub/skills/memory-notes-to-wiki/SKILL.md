@@ -34,10 +34,23 @@ row in the mapping table, and each row names where its content now is.
 node "${CLAUDE_PLUGIN_ROOT}/skills/memory-notes-to-wiki/scripts/notes-census.mjs" --vault <vault>
 ```
 
-It counts the notes by project (frontmatter `project:`, then the `NNNN-<slug>`
-the name or title starts with, then the project of the task the note names)
-and marks archived projects and slugs with no folder. `--project <slug>` lists
-one project's files; `--json` gives every note with its date and type.
+It counts the notes by project and marks archived projects and slugs with no
+folder. `--project <slug>` lists one project's files; `--json` gives every
+note with its date, type and warning.
+
+The census reads a note's content before its file name: frontmatter
+`project:`, then the project of the task the note names, then a project slug
+or README `alias` in its title or name (or the only one in its body). The
+`NNNN-` a file name starts with comes last, because project numbers were
+reassigned over time: a `0010-` note may belong to a project that once had
+that number. The census is a first sort, not the answer:
+
+- A note whose clues disagree, or that only its number places, is listed under
+  *to check by hand*. Read it and decide; its census project is only the
+  strongest clue.
+- A task clue can be wrong too: a note is sometimes written in a session
+  working another project's task. When the body plainly names another project,
+  the body wins.
 
 Plan one run per project. Runs that write the same `design/` go one after the
 other, never in parallel; other runs may go side by side. Split a project of
@@ -47,7 +60,9 @@ approved before the first run.
 
 ## 2. Read every note and give it one home
 
-Read each note in full; the title alone does not place it.
+Read each note in full; the title alone does not place it, and neither does
+the census. Confirm each note's project from what it says. One found to belong
+to another run goes to that run's list in the table, not into this run's pages.
 
 | The note is | Home |
 |---|---|

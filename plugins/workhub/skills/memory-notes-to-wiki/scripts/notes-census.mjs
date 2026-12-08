@@ -2,14 +2,22 @@
 // notes-census — count the notes left in a vault's memory/notes/ by project.
 //
 // usage: node notes-census.mjs [--vault <dir>] [--project <slug>] [--json]
-//   no --project  one line per project: count, then (archived) / (no folder)
+//   no --project  one line per project: count, then (archived) / (no folder),
+//                 then the notes whose clues disagree, to be checked by hand
 //   --project     the files assigned to that project, one per line
-//   --json        every note as { file, project, state, via, date, type }
+//   --json        every note as { file, project, state, via, date, type, warning }
 //
-// A note's project is the first of: its frontmatter `project:`, the
-// `NNNN-<slug>` its file name or title starts with, the project of the task it
-// names (`task:`, or the first T-NNNN in its name or body). A note with none of
-// those is `(none)`: cross-project, or to be read and placed by hand.
+// A note's project is read from its content first, its file name last:
+//   1. frontmatter `project:`
+//   2. the project of the task it names (`task:`, else the first T-NNNN in its
+//      file name, else in its body)
+//   3. a project slug or README `alias` in its title or file name, else the
+//      only one named in its body
+//   4. the `NNNN-` its file name or title starts with, matched to a project
+//      folder's number. Numbers were reassigned over time, so this is the
+//      weakest clue and is flagged whenever it is the only one.
+// When clues 1-3 name different projects, the first one wins and the note gets
+// a warning. A note with no clue at all is `(none)`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -26,10 +34,12 @@ function projectFolders(vault) {
   for (const [dir, state] of [["projects", "active"], ["archive/projects", "archived"]]) {
     const root = join(vault, dir);
     if (!existsSync(root)) continue;
-    for (const name of readdirSync(root, { withFileTypes: true })) {
-      if (!name.isDirectory()) continue;
-      const m = name.name.match(/^(\d{4})-(.+)$/);
-      folders.push({ number: m?.[1] ?? "", slug: m ? m[2] : name.name, state });
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const m = entry.name.match(/^(\d{4})-(.+)$/);
+      const readme = join(root, entry.name, "README.md");
+      const alias = existsSync(readme) ? field(frontmatter(readFileSync(readme, "utf8")), "alias") : "";
+      folders.push({ number: m?.[1] ?? "", slug: m ? m[2] : entry.name, alias, state });
     }
   }
   return folders;
@@ -55,14 +65,23 @@ function taskProjects(vault) {
   return map;
 }
 
-/** Match `NNNN-<rest>` against the project folders: slug first, then number. */
-function byPrefix(text, folders) {
-  const m = text.match(/^(\d{4})-(.+)$/);
-  if (!m) return null;
-  const slug = folders
-    .filter((f) => m[2] === f.slug || m[2].startsWith(`${f.slug}-`) || m[2].startsWith(`${f.slug}/`))
-    .sort((a, b) => b.slug.length - a.slug.length)[0];
-  return slug ?? folders.find((f) => f.number === m[1]) ?? null;
+// Hyphens, underscores and spaces all separate words in names and titles.
+const words = (s) => s.toLowerCase().replace(/[-_\s]+/g, " ");
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Slugs of the projects whose slug or alias appears in `text` as whole words. */
+function mentioned(text, folders) {
+  const haystack = words(text);
+  const hits = new Set();
+  for (const f of folders) {
+    for (const name of [f.slug, f.alias]) {
+      if (!name) continue;
+      const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escape(words(name))}($|[^\\p{L}\\p{N}])`, "u");
+      if (re.test(haystack)) hits.add(f.slug);
+    }
+  }
+  // "app tools" also contains "app": keep only the longest of nested names.
+  return [...hits].filter((s) => ![...hits].some((o) => o !== s && words(o).includes(words(s))));
 }
 
 export function census(vault) {
@@ -76,20 +95,45 @@ export function census(vault) {
     if (!file.endsWith(".md")) continue;
     const text = readFileSync(join(dir, file), "utf8");
     const fm = frontmatter(text);
-    const date = field(fm, "decided") || field(fm, "created");
-    const type = field(fm, "type");
-    let project = field(fm, "project");
-    let via = project ? "frontmatter" : "";
-    if (!project) {
-      const hit = byPrefix(file.replace(/\.md$/, ""), folders) ?? byPrefix(field(fm, "title"), folders);
-      if (hit) [project, via] = [hit.slug, "name"];
+    const body = fm ? text.slice(text.indexOf(fm) + fm.length) : text;
+    const name = file.replace(/\.md$/, "");
+    const title = field(fm, "title");
+
+    const clues = [];
+    const fmProject = field(fm, "project");
+    if (fmProject) clues.push([fmProject, "frontmatter"]);
+    const id =
+      field(fm, "task").match(/T-\d+/)?.[0] ?? name.match(/T-\d+/i)?.[0]?.toUpperCase() ?? body.match(/T-\d+/)?.[0];
+    if (id && tasks.get(id)) clues.push([tasks.get(id), `task ${id}`]);
+    const named = mentioned(`${title.replace(/^\d{4}-/, "")} ${name.replace(/^\d{4}-/, "")}`, folders);
+    if (named.length === 1) clues.push([named[0], "name"]);
+    if (named.length === 0) {
+      const inBody = mentioned(body, folders);
+      if (inBody.length === 1) clues.push([inBody[0], "body"]);
     }
+
+    let [project, via] = clues[0] ?? ["", ""];
+    const warnings = [];
+    if (clues.some(([p]) => p !== project))
+      warnings.push(`clues disagree: ${clues.map(([p, v]) => `${v} → ${p}`).join(", ")}`);
+    if (named.length > 1) warnings.push(`name mentions several projects: ${named.join(", ")}`);
     if (!project) {
-      const id =
-        field(fm, "task").match(/T-\d+/)?.[0] ?? file.match(/T-\d+/i)?.[0]?.toUpperCase() ?? text.match(/T-\d+/)?.[0];
-      if (id && tasks.get(id)) [project, via] = [tasks.get(id), `task ${id}`];
+      const number = (name.match(/^(\d{4})-/) ?? title.match(/^(\d{4})-/) ?? [])[1];
+      const byNumber = number && folders.find((f) => f.number === number);
+      if (byNumber) {
+        [project, via] = [byNumber.slug, "number"];
+        warnings.push(`only the file number ${number} places it; check the content`);
+      }
     }
-    notes.push({ file, project: project || "(none)", state: project ? state(project) : "none", via, date, type });
+    notes.push({
+      file,
+      project: project || "(none)",
+      state: project ? state(project) : "none",
+      via,
+      date: field(fm, "decided") || field(fm, "created"),
+      type: field(fm, "type"),
+      warning: warnings.join("; "),
+    });
   }
   return notes;
 }
@@ -105,7 +149,8 @@ function main() {
     return;
   }
   if (values.project) {
-    for (const n of notes.filter((n) => n.project === values.project)) console.log(n.file);
+    for (const n of notes.filter((n) => n.project === values.project))
+      console.log(n.warning ? `${n.file}  ! ${n.warning}` : n.file);
     return;
   }
   const counts = new Map();
@@ -115,6 +160,11 @@ function main() {
     const s = notes.find((n) => n.project === project).state;
     const mark = s === "archived" ? " (archived)" : s === "no-folder" ? " (no folder)" : "";
     console.log(`${String(count).padStart(5)}  ${project}${mark}`);
+  }
+  const flagged = notes.filter((n) => n.warning);
+  if (flagged.length) {
+    console.log(`\n${flagged.length} note(s) to check by hand:`);
+    for (const n of flagged) console.log(`  ${n.file} [${n.project}] ! ${n.warning}`);
   }
 }
 
