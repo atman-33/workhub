@@ -16,13 +16,13 @@ is touched: `tasks.md`, `projects.md`, `backlog.md`, `schedules.md`,
 | `tasks/` | human + AI | one task = one Markdown file; archived ones in `tasks/archive/` |
 | `projects/` | human + AI | `NNNN-<slug>/` per project, one backlog item per unit of work |
 | `knowledge/` | human + AI | the owner's reference material, one topic folder per theme; nothing injects it |
-| `memory/` | human + AI | everything durable an agent knows (see Working agreement) |
+| `memory/` | human + AI | everything durable an agent knows: `identity/`, `wiki/`, `sources/` (see Wiki) |
 | `strategy/` | human + AI | `north-star/` (where they head), `current/` (where they are), `bottlenecks/` (what blocks them); `/strategist` reads it |
 | `inbox/` | human + AI | raw input; classify with `/kb-ingest` |
 | `journal/` | human | agents read it, and leave it where it is |
 | `archive/` | human + AI | completed or inactive material |
 | `templates/` | human | note templates, including the `project/` scaffold |
-| `_ai/` | **AI only** | working data: `index/`, `logs/` (agent reports, `kb-log.md`), `comms/`, `state/`. Knowledge belongs in `memory/` |
+| `_ai/` | **AI only** | working data: `index/`, `logs/` (agent reports), `comms/`, `state/`. Knowledge belongs in the wiki |
 | `.workhub/` | **app only** | `settings.json`, the settings that describe this vault; change them in the app's Settings dialog |
 
 The fixed zone names (`tasks/`, `projects/`, `knowledge/`, …) stay lowercase
@@ -40,19 +40,15 @@ How agents and the owner work together here, on top of the task prompt.
 (`about-me.md`) and how they decide (`decision-policy.md`: what you may settle
 alone, what comes back to them, and the `## Preferences` and
 `## Promoted rules` you build a recommendation from). Read it before work that
-depends on any of that. The calls already settled are `type: decision` notes in
-`memory/notes/`; search them when the policy leaves a question open.
-
-**Memory.** `identity/` is read in full every session, so it stays capped.
-`notes/` is searched, so each note carries a `type:`. `episodes/` decays and is
-promoted from. A constraint about particular code goes in a `.claude/rules/`
-file, which fires on a path.
+depends on any of that. The calls already settled are in the wiki's history
+lines; search them when the policy leaves a question open.
 
 **Recommend, don't ask openly.** Present every open choice with the answer the
 owner would most likely give, derived from `## Preferences` and
-`## Promoted rules`, and the reason. When they settle it, append the rule to
-`decision-log.md`'s `## Decisions` (a standing leaning goes to `## Preferences`;
-a second question settled by the same reasoning goes to `## Promoted rules`).
+`## Promoted rules`, and the reason. When they settle it, add a `[decision]`
+history line to the page that covers the subject (a standing leaning goes to
+`## Preferences`; a second question settled by the same reasoning goes to
+`## Promoted rules`).
 
 **Plan first.** Write the plan before the implementation, and get it approved
 when the task is plan-first. Reuse an existing note, module or convention.
@@ -67,11 +63,6 @@ and let the owner decide. The `task-handoff` skill carries the criteria.
 wrong, costlier than needed, or solvable a better way. Give the reasons, then
 follow the owner's decision.
 
-**Record.** Write down what a future session would otherwise rediscover:
-decisions with their reasoning, rejected options, parked ideas, and the cause
-of any failure with what to do differently. Session working notes go to
-`_ai/state/`, design decisions to the project's `design/`.
-
 **Safety.** Confirm with the owner before anything irreversible or outward
 facing: deleting or overwriting files, force-pushing, rewriting history,
 sending, publishing, spending. Prefer the reversible form (append, copy, new
@@ -81,13 +72,33 @@ The app's **Settings → Agents → Custom prompt** is appended to every task la
 prompt with whitespace collapsed, so it is a short personal delta. Longer
 guidance goes in this file or `memory/identity/about-me.md`.
 
+## Wiki
+
+The wiki is what agents know beyond this file and `memory/identity/`. It is
+reached by search, so look before you answer.
+
+- **Where.** One project's knowledge is in its `design/`; everything wider is
+  in `memory/wiki/`. Originals taken in are in `memory/sources/`.
+- **When to search.** Before answering how something was decided or done,
+  before putting a question to the owner, and before work on a subject that may
+  have a history. Grep `summary:`, `tags:` and bodies.
+- **Write back.** Record what a future session would otherwise rediscover:
+  decisions with their reasoning and rejected options, and the cause of a
+  failure with what to do differently. At the end of a task, update the pages
+  it taught something about.
+- **Keep out** command logs, working notes (`_ai/state/`), task progress
+  (`## Results`), restatements of rules, copies of private `knowledge/`
+  material, and secrets. Mark unverified claims `[hypothesis]`.
+
+Read `memory/wiki/SCHEMA.md` before writing a page: it has the page format.
+
 ## Knowledge workflow
 
 Humans drop raw notes into `inbox/`; `/kb-ingest` classifies them into
 `projects/` / `knowledge/` / `archive/`, proposes tasks for actionable items,
 and maintains the zone `_index.md` files. `/kb-query` searches and synthesizes,
 `/kb-lint` health-checks, `/kb-index` repairs indexes. The activity log is
-`_ai/logs/kb-log.md`.
+`memory/wiki/log.md`.
 
 ## Tasks
 
@@ -190,8 +201,7 @@ design invariants, the "why" behind a decision) at the moment you find it. The
 `capture-rule` skill picks the home and writes it: a target repo's
 `.claude/rules/` for repo-specific technical knowledge, the vault's
 `.claude/rules-ex/` for cross-cutting knowledge that must reach repo files,
-`knowledge/` for reference humans also read, auto-memory for personal
-preferences.
+the wiki for everything else.
 
 ## Rules for AI agents
 
