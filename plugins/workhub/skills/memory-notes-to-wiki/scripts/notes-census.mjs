@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // notes-census — count the notes left in a vault's memory/notes/ by project.
 //
 // usage: node notes-census.mjs [--vault <dir>] [--project <slug>] [--json]
