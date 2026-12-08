@@ -55,13 +55,13 @@
     },
     "requires": {
       "plugin": {
-        "workhub": "0.59.0"
+        "workhub": "0.60.0"
       }
     },
     "action": {
       "title": "Move the vault's memory to the wiki layout",
       "project": "workhub",
-      "body": "This vault is still on the layout from before the wiki: `memory/episodes/` is present.\n\nApply the app's vault template update first (it ships `memory/wiki/SCHEMA.md`) and commit it. Then run the `vault-upgrade` skill from the workhub plugin:\n\n1. `status` — confirm migration `003` reports as NEEDED.\n2. `plan 003` — show the owner exactly what would move, and wait for their approval. It touches nothing.\n3. `apply 003` — only after they agree. It refuses a vault with uncommitted changes; commit or discard first rather than working around it.\n\nAfterwards, have the owner review the diff and commit it. Then, each only with their approval:\n\n- Set `\"autoMemoryEnabled\": false` in `.claude/settings.json`: the app does not update that file in an existing vault.\n- These files are also yours to keep, so the update does not reach them; compare them with the new layout and fix what still names the old folders or skills: `memory/README.md`, `memory/identity/README.md`, `memory/identity/decision-policy.md`, `memory/identity/writing.md`, `.claude/rules/vault-harness-local.md`, `inbox/README.md`.\n- Run `/memory-setup` once if the memory plugin is installed.\n\n`memory/notes/` is left as it is. Folding those notes into wiki pages is a separate piece of work: say how many there are, and offer it as a task."
+      "body": "This vault is still on the layout from before the wiki: `memory/episodes/` is present.\n\nApply the app's vault template update first (it ships `memory/wiki/SCHEMA.md`) and commit it. Then run the `vault-upgrade` skill from the workhub plugin:\n\n1. `status` — confirm migration `003` reports as NEEDED.\n2. `plan 003` — show the owner exactly what would move, and wait for their approval. It touches nothing.\n3. `apply 003` — only after they agree. It refuses a vault with uncommitted changes; commit or discard first rather than working around it.\n\nAfterwards, have the owner review the diff and commit it. Then, each only with their approval:\n\n- Set `\"autoMemoryEnabled\": false` in `.claude/settings.json`: the app does not update that file in an existing vault.\n- These files are also yours to keep, so the update does not reach them; compare them with the new layout and fix what still names the old folders or skills: `memory/README.md`, `memory/identity/README.md`, `memory/identity/decision-policy.md`, `memory/identity/writing.md`, `.claude/rules/vault-harness-local.md`, `inbox/README.md`.\n- Run `/memory-setup` once if the memory plugin is installed.\n- Run `/auto-memory-to-wiki` once on each machine that has used this vault with Claude Code: its auto-memory lives outside the vault, so no update or sync carries it over.\n\n`memory/notes/` is left as it is. Folding those notes into wiki pages is a separate piece of work: say how many there are, and offer it as a task."
     }
   }
 ]

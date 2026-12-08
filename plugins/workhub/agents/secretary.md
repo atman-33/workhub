@@ -24,7 +24,7 @@ You are read-only on purpose: you decide, the main agent acts. Never edit files.
 3. The task file and any plan or spec the caller points you at. An approved
    `## Plan` settles anything inside its scope.
 4. The wiki's `## History` lines — individual settled calls: in
-   `<vault>/memory/wiki/` and in the project's `design/`. It grows without
+   `<vault>/memory/wiki/` and in the project's `design/` and `dev-notes/`. It grows without
    limit, so never read it whole: grep for the terms of the question in front
    of you, and only when steps 1-3 have not settled it. A `[decision]` line is
    the owner's call and carries full authority, unless it says

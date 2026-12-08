@@ -15,7 +15,7 @@ go in `CLAUDE.local.md`.
 | Layer | Where | How it reaches a session |
 |---|---|---|
 | Identity | `memory/identity/` | Pushed: read in full every session, capped |
-| Wiki | `memory/wiki/` and `projects/NNNN-*/design/` | Pulled: grep it when the question calls for it |
+| Wiki | `memory/wiki/`, and each project's `design/` and `dev-notes/` | Pulled: grep it when the question calls for it |
 | Raw | `memory/sources/`, `_ai/logs/`, the conversation log | Pulled only when the wiki has no answer |
 
 The wiki is the record of what is understood. Raw material is where it came
@@ -28,7 +28,8 @@ page links to it.
 
 | Scope | Home |
 |---|---|
-| One project's spec, decisions and history | that project's `design/<area>/` |
+| One project's spec, decisions and history (what it builds) | that project's `design/<area>/` |
+| How one project is developed: verification, asset locations, check steps, environment | that project's `dev-notes/` |
 | Several projects, environment, tools, how the owner works | `memory/wiki/<topic>/` |
 | A constraint on particular code | that repository's `.claude/rules/` |
 | The owner's own reference material | `knowledge/` (write there when asked) |
@@ -40,7 +41,7 @@ page links to it.
 Grep, in this order, and stop when the question is answered:
 
 1. `summary:`, `tags:` and titles in `memory/wiki/` and the project's
-   `design/`. Try two or three wordings, in each language the vault uses.
+   `design/` and `dev-notes/`. Try two or three wordings, in each language the vault uses.
 2. The body of those pages.
 3. `memory/sources/` and `_ai/logs/`.
 4. Past conversations, when the `memory` plugin is installed.
@@ -49,8 +50,8 @@ Recent changes: `grep "^## \[" memory/wiki/log.md | tail`.
 
 ## Page format
 
-For pages in `memory/wiki/`. A project's `design/` notes keep their own shape
-(see below).
+For pages in `memory/wiki/`. A project's `design/` and `dev-notes/` notes keep
+their own shape (see below).
 
 ```markdown
 ---
@@ -89,14 +90,15 @@ How it is now, as one integrated explanation.
 - `## Related` holds at least one `[[wikilink]]`. A page nothing links to and
   that links nowhere is an orphan.
 
-### Project `design/` notes
+### Project `design/` and `dev-notes/` notes
 
-A `design/` note follows the same principle in its own shape: the spec section
-is the current understanding, rewritten in place, and the decision memo is the
-history. It keeps its own frontmatter and headings; leave them as they are.
-When a note has nowhere to record a settled call, add a `## History` section.
-The three fixed headings are not required there: a lint checks `design/` notes
-for orphans only, and checks for a missing `## Related` in `memory/wiki/` only.
+These notes follow the same principle in their own shape: what the note says
+now is the current understanding, rewritten in place (in a `design/` note, the
+spec section), and the decision memo or `## History` is the history. They keep
+their own frontmatter and headings; leave them as they are. When a note has
+nowhere to record a settled call, add a `## History` section. The three fixed
+headings are not required there: a lint checks `design/` notes for orphans
+only, and checks for a missing `## Related` in `memory/wiki/` only.
 
 ## Names and links
 

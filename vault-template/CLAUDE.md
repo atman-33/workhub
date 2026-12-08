@@ -77,8 +77,9 @@ guidance goes in this file or `memory/identity/about-me.md`.
 The wiki is what agents know beyond this file and `memory/identity/`. It is
 reached by search, so look before you answer.
 
-- **Where.** One project's knowledge is in its `design/`; everything wider is
-  in `memory/wiki/`. Originals taken in are in `memory/sources/`.
+- **Where.** One project's knowledge is in its `design/` (what it builds) and
+  `dev-notes/` (how it is developed); everything wider is in `memory/wiki/`.
+  Originals taken in are in `memory/sources/`.
 - **When to search.** Before answering how something was decided or done,
   before putting a question to the owner, and before work on a subject that may
   have a history. Grep `summary:`, `tags:` and bodies.

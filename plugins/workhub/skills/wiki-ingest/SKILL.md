@@ -38,8 +38,8 @@ there.
      `fetched: YYYY-MM-DD`. Say so when only part of the page could be read.
    - A newer version of a source is a new file; the old one stays.
 2. **Search the wiki** for every subject the source touches: `summary:`,
-   `tags:`, titles and bodies in `memory/wiki/`, and the `design/` of a project
-   it concerns. Try two or three wordings, in each language the vault uses.
+   `tags:`, titles and bodies in `memory/wiki/`, and the `design/` and
+   `dev-notes/` of a project it concerns. Try two or three wordings, in each language the vault uses.
 3. **Update the page that covers the subject.** Create a page only when none
    does. One source often touches several pages.
    - Rewrite `## Current understanding` for what changed, and add a
