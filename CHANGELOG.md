@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.181.0 (2026-12-10)
+
+- **The mods Tasks pane shows tasks in execution order, and Claude can set that order** (PR #529). The pane sorted every column by task id, so a planned sequence or a dependency never showed. Open columns now follow the per-status `order` the app's board already keeps, with never-ordered tasks last by id. `task-cli reorder <id>...` puts the listed tasks at the top of their column in that order, and `task-cli move <id> --before|--after <id>` moves one task and writes only its own file when it can. Both warn when a task lands above a predecessor it depends on, and neither touches `updated`. The new `task-sequence` skill proposes an order from `depends_on`, `blocked`, `due` and `priority`, and writes it once the owner approves, so nobody drags rows one by one. The vault's `tasks.md` rule now names `reorder` / `move` as the way to change `order`; a vault picks that up on its next template update. The `workhub` plugin is 0.64.0 and `workhub-claude-mods` is 0.11.0.
+
 ## 0.180.0 (2026-12-09)
 
 - **A task in review no longer holds the tasks that depend on it** (T-1669). A `depends_on` predecessor counted as finished only at `done`, which only the owner sets. An agent working a dependent series therefore had to stop after each task and wait for a review before starting the next. A predecessor now counts as finished at `review` or `done`. The board's waiting mark and filter, the editor's start confirmation, `task-cli start` and `task-chain` all use this rule, and so does the mods Tasks pane. When the predecessor's branch is not merged yet, `task-cli start` says so, and `task-start` cuts the new branch from that branch instead of from main. Existing vaults get the updated `CLAUDE.md` and task rules on the next template update.
