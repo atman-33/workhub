@@ -14,6 +14,7 @@ workhub Obsidian vault.
 | `task-handoff` | Recommend continuing a freshly filed task here or in a new session, and hand it off as a Claude Desktop chip (`spawn_task`) |
 | `task-chain` | Run an ordered list of tasks back to back, one subagent per task; the owner picks up front how `confirm: true` and PR merging are handled |
 | `task-orchestrate` | Triage many tasks, within one project or across several: advise on order, parallelism and worktree use, then dispatch the approved ones through `task-handoff` / `task-chain` |
+| `task-sequence` | Put the open tasks in the order they should run (dependencies, blocks, priority, due) and write it with `task-cli reorder` / `move`, so the mods sidebar and the app board show it |
 | `vault-init` | Expand `vault-template/` into a new workhub vault |
 | `auto-memory-to-wiki` | Move this machine's Claude Code auto-memory into the wiki, one home per entry, with a mapping table in `_ai/logs/` |
 | `memory-notes-to-wiki` | Fold the old `memory/notes/` decision notes into wiki pages (each project's `design/`, or `memory/wiki/`), one run per project, originals moved to `archive/memory-notes/` with a mapping table |

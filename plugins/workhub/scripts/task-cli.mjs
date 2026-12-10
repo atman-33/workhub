@@ -23,6 +23,12 @@
 //                                 [--blocked true|false] [--blocked-note "..."]
 //                                 [--depends-on T-0012,T-0034 | ""] [--force]
 //   node task-cli.mjs archive <id>
+//   node task-cli.mjs reorder <id> [<id> ...]
+//                                 (listed tasks go to the top of their status
+//                                 column in that order; ids of several
+//                                 statuses may be mixed)
+//   node task-cli.mjs move   <id> (--before <id> | --after <id>)
+//                                 (same status only; writes one file when it can)
 //   node task-cli.mjs report <id>
 //   node task-cli.mjs sessions [--json]
 //   (all commands accept --vault <path>; start/report accept --session <key>)
@@ -807,6 +813,127 @@ function cmdArchive(vault, id) {
   console.log(`archived ${task.id} — ${target}`);
 }
 
+// ---------------------------------------------------------------------
+// ordering — `order` is the manual position inside one status column, the
+// same number the app's kanban writes. Unordered tasks sort after ordered
+// ones, by id (mirrors the app).
+// ---------------------------------------------------------------------
+
+function byOrder(a, b) {
+  const ao = typeof a.order === "number" ? a.order : Number.POSITIVE_INFINITY;
+  const bo = typeof b.order === "number" ? b.order : Number.POSITIVE_INFINITY;
+  if (ao !== bo) return ao < bo ? -1 : 1;
+  return a.id.localeCompare(b.id);
+}
+
+/** The live (not archived) tasks of one status column, in display order. */
+function columnOf(all, status) {
+  return all.filter((t) => !t.archived && t.status === status).sort(byOrder);
+}
+
+/** Writes `order: 1..n` down a column; only files whose value changes are touched. */
+function renumber(column) {
+  let touched = 0;
+  column.forEach((t, i) => {
+    if (t.order !== i + 1) {
+      t.order = i + 1;
+      writeTaskFile(t);
+      touched++;
+    }
+  });
+  return touched;
+}
+
+/** Warns when a task sits before an unfinished predecessor in the same column. */
+function warnDependencyOrder(column) {
+  const pos = new Map(column.map((t, i) => [t.id, i]));
+  for (const t of column) {
+    for (const d of depsOf(t)) {
+      if (pos.has(d) && pos.get(d) > pos.get(t.id)) {
+        console.error(`task-cli: warning: ${t.id} is ordered before ${d}, which it depends on`);
+      }
+    }
+  }
+}
+
+/**
+ * `reorder <id>...`: the listed tasks go to the top of their status column in
+ * the given order; the column's other tasks follow in their current order.
+ * The column is renumbered 1..n, so ids of different statuses may be mixed.
+ */
+function cmdReorder(vault, ids, flags) {
+  if (ids.length === 0) fail("usage: task-cli reorder <id> [<id> ...]");
+  if (new Set(ids).size !== ids.length) fail("reorder: an id is listed twice");
+  const all = scanTasks(vault);
+  const listed = ids.map((id) => {
+    const t = all.find((x) => x.id === id);
+    if (!t) fail(`task ${id} not found`);
+    if (t.archived) fail(`task ${id} is archived and has no place in a column`);
+    return t;
+  });
+  const statuses = [...new Set(listed.map((t) => t.status))];
+  let touched = 0;
+  for (const status of statuses) {
+    const head = listed.filter((t) => t.status === status);
+    const headIds = new Set(head.map((t) => t.id));
+    const rest = columnOf(all, status).filter((t) => !headIds.has(t.id));
+    const column = [...head, ...rest];
+    warnDependencyOrder(column);
+    touched += renumber(column);
+    console.log(`${status}: ${column.map((t) => t.id).join(" ")}`);
+  }
+  regenerateIndex(vault);
+  console.log(`reordered ${ids.length} task(s), ${touched} file(s) written`);
+}
+
+/**
+ * `move <id> --before|--after <ref>`: one task to a new place in its column.
+ * Takes the midpoint of its new neighbours, so only its own file is written;
+ * the whole column is renumbered when there is no room for one.
+ */
+function cmdMove(vault, id, flags) {
+  const refId = flags.before ?? flags.after;
+  if (!id || !refId || (flags.before && flags.after)) {
+    fail("usage: task-cli move <id> (--before <id> | --after <id>)");
+  }
+  if (id === refId) fail("move: a task cannot be placed relative to itself");
+  const all = scanTasks(vault);
+  const task = all.find((t) => t.id === id);
+  const ref = all.find((t) => t.id === refId);
+  if (!task) fail(`task ${id} not found`);
+  if (!ref) fail(`task ${refId} not found`);
+  if (task.archived || ref.archived) fail("move: archived tasks have no place in a column");
+  if (task.status !== ref.status) {
+    fail(`move: ${id} is ${task.status} but ${refId} is ${ref.status}; order is kept per status`);
+  }
+  const column = columnOf(all, task.status).filter((t) => t.id !== id);
+  const at = column.findIndex((t) => t.id === refId) + (flags.before ? 0 : 1);
+  const prev = column[at - 1];
+  const next = column[at];
+  const lo = prev ? prev.order : 0;
+  const hi = next ? next.order : null;
+  const room =
+    (prev === undefined || typeof lo === "number") &&
+    (next === undefined || typeof hi === "number") &&
+    (hi === null || lo < hi);
+  let written;
+  if (room) {
+    const mid = hi === null ? lo + 1 : (lo + hi) / 2;
+    // A midpoint that collapses onto a neighbour means the gap is used up.
+    if (mid > lo && (hi === null || mid < hi)) {
+      task.order = mid;
+      writeTaskFile(task);
+      written = 1;
+    }
+  }
+  const sequence = [...column.slice(0, at), task, ...column.slice(at)];
+  if (written === undefined) written = renumber(sequence);
+  warnDependencyOrder(sequence);
+  regenerateIndex(vault);
+  console.log(`${task.status}: ${sequence.map((t) => t.id).join(" ")}`);
+  console.log(`moved ${id}, ${written} file(s) written`);
+}
+
 function cmdReport(vault, id) {
   const task = findTask(vault, id);
   // Reporting leaves `done` behind, so the completion stamp goes with it.
@@ -933,6 +1060,14 @@ switch (command) {
     cmdArchive(resolveVault(flags), id);
     break;
   }
+  case "reorder": {
+    cmdReorder(resolveVault(flags), positional.slice(1), flags);
+    break;
+  }
+  case "move": {
+    cmdMove(resolveVault(flags), id, flags);
+    break;
+  }
   case "report": {
     if (!id) fail("usage: task-cli report <id>");
     cmdReport(resolveVault(flags), id);
@@ -944,6 +1079,6 @@ switch (command) {
   }
   default:
     fail(
-      "usage: task-cli <list|create|start|name|update|archive|report|sessions> [args] (see file header for details)",
+      "usage: task-cli <list|create|start|name|update|archive|reorder|move|report|sessions> [args] (see file header for details)",
     );
 }

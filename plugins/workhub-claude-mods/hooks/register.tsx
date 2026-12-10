@@ -14,6 +14,7 @@ type Task = {
   blocked: boolean
   blockedNote: string
   blockedSince: string // YYYY-MM-DD, empty when unknown
+  order: number | undefined // manual position within a status column; undefined = never ordered
   dependsOn: string[]
   waitingOn: string[] // predecessors not yet in review or done, filled in by load()
   completed: string
@@ -93,6 +94,20 @@ function listField(head: string, key: string): string[] {
   return out
 }
 
+function orderOf(raw: string): number | undefined {
+  const n = raw.trim() === '' ? NaN : Number(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+// The app's column order: manual `order` first (smallest on top), tasks that
+// were never ordered after them, then by id.
+function byOrder(a: Task, b: Task): number {
+  const ao = a.order ?? Infinity
+  const bo = b.order ?? Infinity
+  if (ao !== bo) return ao < bo ? -1 : 1
+  return a.id.localeCompare(b.id)
+}
+
 function parse(text: string, file: string): Task | undefined {
   const m = text.replace(/\r/g, '').match(/^---\n([\s\S]*?)\n---/)
   if (!m) return undefined
@@ -106,6 +121,7 @@ function parse(text: string, file: string): Task | undefined {
     blocked: field(head, 'blocked') === 'true',
     blockedNote: field(head, 'blocked_note'),
     blockedSince: field(head, 'blocked_since'),
+    order: orderOf(field(head, 'order')),
     dependsOn: listField(head, 'depends_on'),
     waitingOn: [],
     completed: field(head, 'completed'),
@@ -882,6 +898,8 @@ export const register: Register = on => {
     }
     if (showInbox === undefined) showInbox = (await $.store.get(INBOX_KEY)) === true
 
+    // Done is a log of today's finish, so it stays in id order; the open
+    // columns follow `order`, which an agent sets with `task-cli reorder`.
     const byId = (a: Task, b: Task) => a.id.localeCompare(b.id)
     // What the pane shows at all: inbox only when switched on, a done task only
     // when it was finished today.
@@ -914,10 +932,10 @@ export const register: Register = on => {
 
     const inScope = shown.filter(t => current === ALL || (t.project || NONE) === current)
     const rows = {
-      doing: inScope.filter(t => t.status === 'doing').sort(byId),
-      review: inScope.filter(t => t.status === 'review').sort(byId),
-      todo: inScope.filter(t => t.status === 'todo').sort(byId),
-      inbox: inScope.filter(t => t.status === 'inbox').sort(byId),
+      doing: inScope.filter(t => t.status === 'doing').sort(byOrder),
+      review: inScope.filter(t => t.status === 'review').sort(byOrder),
+      todo: inScope.filter(t => t.status === 'todo').sort(byOrder),
+      inbox: inScope.filter(t => t.status === 'inbox').sort(byOrder),
       done: inScope.filter(t => t.status === 'done').sort(byId),
     }
     const total = inScope.filter(t => t.status !== 'inbox').length

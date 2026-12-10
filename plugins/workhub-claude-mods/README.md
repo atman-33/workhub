@@ -10,6 +10,11 @@ people who do not use the app are not affected.
 A sidebar pane listing the vault's tasks:
 
 - sections Doing, Review, ToDo and today's Done (inbox is never shown);
+- rows inside a section follow the task's `order` (the position the app's board
+  keeps; smallest on top), and tasks never ordered come last, by id. Ask Claude
+  to put the tasks in execution order (the `workhub` plugin's `task-sequence`
+  skill, or `task-cli reorder`) and the pane shows it on its next refresh. Done
+  stays in id order;
 - a project filter, remembered across sessions;
 - the task id opens the task note in Obsidian, the `▤` glyph opens its backlog
   item (Windows `rundll32`, macOS `open`, Linux `xdg-open`);

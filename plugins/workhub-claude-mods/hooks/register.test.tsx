@@ -679,3 +679,28 @@ test('inbox rows show blocked and open predecessors', async ($, on) => {
   expect(texts).toContain('T-0005')
   await ui.unmount()
 })
+
+test('open columns follow `order`; unordered tasks come last, by id', async ($, on) => {
+  const now = new Date(2026, 10, 26, 12, 0).getTime()
+  const files: Record<string, string> = {
+    'T-0001 a.md': file('T-0001', 'never ordered', 'todo'),
+    'T-0002 b.md': file('T-0002', 'second', 'todo', 'order: 2\n'),
+    'T-0003 c.md': file('T-0003', 'first', 'todo', 'order: 0.5\n'),
+    'T-0004 d.md': file('T-0004', 'never ordered too', 'todo'),
+    'T-0005 e.md': file('T-0005', 'review a', 'review', 'order: 2\n'),
+    'T-0006 f.md': file('T-0006', 'review b', 'review', 'order: 1\n'),
+  }
+  inVault(on)
+  on('clock.now', () => ({ value: now }))
+  on('store.get', () => ({ value: undefined }))
+  on('fs.read', (_, e: any) => { return { value: files[String(e.path).replaceAll(String.fromCharCode(92), '/').split('/').pop()!] } })
+  on('fs.list', () => ({ value: Object.keys(files).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0, isLink: false })) }))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const ids = (await ui.findAll({ type: 'Button' }))
+    .map((b: any) => b.text)
+    .filter((t: string) => /^T-\d+$/.test(t))
+  // Review is drawn above ToDo; inside each, `order` decides.
+  expect(ids).toEqual(['T-0006', 'T-0005', 'T-0003', 'T-0002', 'T-0001', 'T-0004'])
+  await ui.unmount()
+})

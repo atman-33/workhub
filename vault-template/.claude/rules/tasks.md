@@ -27,7 +27,9 @@ backlog: B-007      # required once `project` is set: the backlog item in
 priority: medium    # low | medium | high
 model: sonnet       # optional; AI model passed as `--model` when the app
                     # launches an agent for this task. Absent = agent default.
-order: 2            # manual sort position; managed by the app — leave as is
+order: 2            # manual sort position within a status column; managed by the
+                    # app. Never hand-edit it: an agent sets it with
+                    # `task-cli reorder` / `move` (the `task-sequence` skill)
 due: 2026-07-20     # optional
 tags: []
 archived: true      # optional; absent = false. Hidden from the board by
