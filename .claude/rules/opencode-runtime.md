@@ -58,3 +58,7 @@ paths:
   through the `mcp-serena` plugin. Its launcher
   (`plugins/mcp-serena/mcp/serena-mcp-launcher.mjs`) must keep `--python 3.11`
   (3.12+ breaks with an OpenSSL error).
+- A skill registered with `ctx.skill.transform` loses to a file of the same id
+  in an OpenCode skill folder, and one carrying an `undefined` key is dropped
+  silently. Check registration on a real run with an empty `XDG_CONFIG_HOME`;
+  `ctx.skill.list()` called from `setup` runs before the folders are read.
