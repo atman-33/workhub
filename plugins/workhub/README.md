@@ -279,6 +279,7 @@ paths, or repos without the relevant files.
 The matching logic lives in
 [`hooks/harness/target-rules-core.mjs`](hooks/harness/target-rules-core.mjs)
 (unit-tested in `target-rules-core.test.mjs`); the hook script itself only does
-I/O. Its OpenCode mirror is `vault-template/.opencode/plugins/lib/project-context-core.ts`
-in the workhub repo — a change to one side must land in both.
+I/O. OpenCode runs this same script through
+`vault-template/.opencode/plugins/lib/hook-bridge.ts` in the workhub repo, so the
+stdin / stdout contract is shared by both harnesses.
 

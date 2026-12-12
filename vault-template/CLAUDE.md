@@ -155,8 +155,8 @@ and configuration.
 - Personal skills live at `.claude/skills/<name>/SKILL.md` and agents at
   `.claude/agents/<name>.md`; template updates leave them alone. A skill someone
   else would use is promoted to a plugin in the workhub repo's `plugins/`.
-- `.opencode/skills/` is generated from the enabled plugins and the vault's own
-  skills; edit the source and re-sync.
+- OpenCode uses the same plugins and skills from where they are installed;
+  nothing is synced by hand.
 - Respond in the workhub **Language** setting (⚙ Settings → Agents); the app
   injects a reminder every turn. The same setting governs a task's `## Plan` and
   `## Results`. Code, comments, commit messages and repository documentation are

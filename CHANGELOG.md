@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.184.0 (2026-12-13)
+
+- **OpenCode now runs the Claude plugins instead of a second copy of them** (T-1694). The vault's OpenCode plugins run the `workhub` and `engineering` hook scripts as they are and register plugin skills straight from where Claude Code installed them, so the two harnesses can no longer drift apart. Which of `workhub`, `engineering`, `obsidian`, `persona` and `memory` are on follows Claude Code's `enabledPlugins`. OpenCode now also asks before a full-file write over a hand-written vault note, and before a worktree when the guard is on. Commands, agents and tools are copied when OpenCode starts, so `/sync-claude-skills`, `/sync-claude-user-plugins`, `/check-claude-plugin-sync` and the drift reminder are gone. **To finish updating a vault**, apply the template update, remove the files it lists as no longer shipped, and delete old skill copies under `.opencode/skills/` and `~/.config/opencode/skills/`. OpenCode now needs the plugins installed in Claude Code. Extended rules in subfolders of `.claude/rules-ex/` now load in Claude Code too. The `workhub` plugin is 0.66.1.
+
 ## 0.183.0 (2026-12-12)
 
 - **You are told when `CLAUDE.local.md` grows too large** (PR #531). Every session of a vault loads that file, and agents record standing instructions in it, so it only grew, and rules for one project rode along into every other session. The `workhub` plugin now checks its size at session start: above 4 KB the agent is told to tell you and to propose moving entries to path-scoped rules, the target repository or the wiki. Under the limit it adds nothing. New vaults also get that guidance in the seeded file; an existing `CLAUDE.local.md` is never touched. The `workhub` plugin is 0.66.0.

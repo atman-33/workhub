@@ -1,28 +1,26 @@
 import { Plugin } from "@opencode/plugin";
-import {
-  buildProjectContext,
-  normalizePath,
-} from "./lib/project-context-core.ts";
+import { hookContext } from "./lib/hook-bridge.ts";
+import { normalizePath } from "./lib/project-context-core.ts";
 
+// The registered-project list (workhub inject-project-context.mjs), once per
+// session on its first prompt.
 export default Plugin.define({
   id: "inject-project-context",
   async setup(ctx) {
     const workspaceRoot = normalizePath(ctx.location.directory);
-    const configPath = workspaceRoot + "/.claude/project-context.json";
-    const projectContext = buildProjectContext(configPath);
-    if (!projectContext) {
-      return;
-    }
+    const injected = new Set<string>();
 
-    const injectedSessions = new Set<string>();
+    await ctx.session.hook("prompt", async (event) => {
+      if (injected.has(event.sessionID)) return;
+      injected.add(event.sessionID);
 
-    await ctx.session.hook("prompt", (event) => {
-      if (injectedSessions.has(event.sessionID)) {
-        return;
-      }
-      injectedSessions.add(event.sessionID);
-
-      event.prompt.text = `${projectContext}\n\n${event.prompt.text}`;
+      const context = await hookContext({
+        plugin: "workhub",
+        script: "hooks/harness/inject-project-context.mjs",
+        workspaceRoot,
+        payload: { session_id: event.sessionID },
+      });
+      if (context) event.prompt.text = `${context}\n\n${event.prompt.text}`;
     });
   },
 });

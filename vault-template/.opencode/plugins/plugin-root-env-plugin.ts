@@ -2,10 +2,8 @@
 // the workhub plugin's source tree.
 //
 // Why: the workhub skills call `node "${CLAUDE_PLUGIN_ROOT}/scripts/task-cli.mjs`.
-// Claude Code sets that variable; OpenCode does not, and the skill sync copies
-// only `skills/<name>/`, so `scripts/` (and the `lib/` and `hooks/lib.mjs` it
-// imports) never reach OpenCode. Rather than copy a second tree that would go
-// stale, point the variable at the plugin where Claude Code installed it.
+// Claude Code sets that variable; OpenCode does not, so point it at the plugin
+// where Claude Code installed it.
 //
 // Scope: workhub only, the one harness plugin whose skills ship scripts they
 // run. A variable already set (an override, or a Claude Code child process)
@@ -14,7 +12,8 @@
 import { Plugin } from "@opencode/plugin";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { workhubPluginRoot } from "../scripts/lib/claude-plugin-sync-core.mjs";
+import { enabledPluginDir } from "../scripts/lib/claude-plugin-sync-core.mjs";
+import { normalizePath } from "./lib/project-context-core.ts";
 
 export default Plugin.define({
   id: "plugin-root-env",
@@ -23,8 +22,8 @@ export default Plugin.define({
       if (event.env.CLAUDE_PLUGIN_ROOT || process.env.CLAUDE_PLUGIN_ROOT) {
         return;
       }
-      const root = workhubPluginRoot();
-      if (existsSync(join(root, "scripts", "task-cli.mjs"))) {
+      const root = enabledPluginDir("workhub", normalizePath(ctx.location.directory));
+      if (root && existsSync(join(root, "scripts", "task-cli.mjs"))) {
         event.env.CLAUDE_PLUGIN_ROOT = root;
       }
     });

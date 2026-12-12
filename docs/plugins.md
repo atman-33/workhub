@@ -76,9 +76,9 @@ it — `_ai/template-manifest.json` lists the managed paths one by one and those
 are not among them. Prototyping there is cheaper than shaping a plugin around a
 workflow that has run twice. Promote it once someone else would use it: rewrite
 it in English under `plugins/<plugin>/skills/`, register the plugin here if it
-is new, then delete the vault copy. `.opencode/scripts/sync-claude-skills.mjs`
-mirrors vault-local skills into `.opencode/skills/` (agents into
-`.opencode/agent/`), listing them as `(vault-local)`.
+is new, then delete the vault copy. OpenCode reads
+vault-local skills from `.claude/skills/` itself; vault-local agents are copied
+into `.opencode/agent/` when it starts.
 
 Note: the OpenSpec workflow itself is **not** bundled here — it is an
 independent OSS project distributed via its own package/plugin install, not
@@ -97,7 +97,7 @@ changed in both.
 | Plugin | Tier | Scope | Contents |
 |---|---|---|---|
 | `workhub` | **Required** | user or project | Task-board skills (`task-list`, `task-start`, `task-report`, `task-handoff` — recommends continuing a freshly filed task in the current session or handing it to a new one, and hands it off as a Claude Desktop chip; `task-chain` — runs an ordered list of tasks back to back, one subagent per task, with the owner choosing up front how `confirm: true` and PR merging are handled; `task-orchestrate` — triages a pile of tasks within or across projects, advises on order, parallelism and worktree use, and dispatches the approved ones through `task-handoff` / `task-chain`;  `task-sequence` — proposes an execution order for the open tasks from dependencies, blocks, priority and due dates and, once approved, writes it with `task-cli reorder` / `move` (the per-status `order` the sidebar and the board both read); `vault-init`, `vault-setup`), vault layout migrations (`vault-upgrade` — carries an existing vault through a structural change, one migration at a time: it shows what would move, refuses a dirty worktree, never deletes and never overwrites, and is a no-op once done; a vault left behind by such a change breaks silently, since the hooks gate on paths that no longer exist; `auto-memory-to-wiki` — the per-machine half of the move to the wiki, since Claude Code's auto-memory lives outside the vault and no release reaches it; `memory-notes-to-wiki` — folds the old `memory/notes/` decision notes into wiki pages, one run per project, which no migration can do because each note needs placing by judgement), project onboarding (`project-start` — the project-level counterpart of `task-start`: reads `projects/NNNN-<slug>/README.md` first, follows its reading order only as far as the request needs, resolves the project's `repos:`, and reports goal / status / source / work in flight; read-only), team shared spaces (`shared-space` — surveys a knowledge base that lives outside the vault, a network drive or a Drive/SharePoint folder, and records how the team organises it in `projects/NNNN-<slug>/shared/`; the Projects tab reads those notes and offers the prompt that launches it), diagram editing (`diagram-edit` — rewrites any diagram note (schedule, mindmap, 2x2 matrix, business flow, PFD) from a natural-language instruction: it reads the note's `type` and follows that kind's rule file; launched by the app's Diagrams tab), the vault's wiki and note-zone skills (`wiki-ingest`, `wiki-query`, `wiki-lint` — the wiki's three operations, plain Markdown and grep with no setup or database — and `kb-index` for the zone indexes), project document audit (`project-docs-audit` — surveys where one project keeps its documents read-only, reports numbered candidates such as misplaced design notes, scattered areas, stale drafts and broken links, and moves or fixes only the ones the owner picks), the `strategist` skill (a counsel that reads `strategy/` — the owner's north star, present state and bottlenecks — argues with the gaps between them, and writes the conclusions back; it borrows a character from `persona` when that plugin is installed and runs unstyled when it is not), the workhub app's own release procedure (`release-app` — bump, changelog, tag, push, verify the published assets), vault write-guard / task-sync hooks, and the harness hooks in `hooks/harness/` (`inject-project-context` — the sole reader of the `.claude/project-context.json` the app writes; `inject-target-rules` and `inject-extended-rules` — the sibling-repository CLAUDE.md and `rules-ex` injection Claude Code does not do on its own), together with the three skills that write what those hooks read: `setup-project-context`, `setup-rules-ex` and `capture-rule`. Hooks and skills came from `engineering`, which stopped being required the moment they left it — a setup step for a required plugin cannot sit inside an optional one, which is exactly what made `rules-ex` unusable for a team that switches the development workflow off. Meaningless outside a vault, and every hook here gates on finding one. |
-| `workhub-claude-mods` | Optional | **user** | Claude Code *mods* (interface extensions, loaded from `hooks/hooks.json`'s `modules` key rather than as skills or hooks) for a workhub vault. Ships `workhub-tasks`: a sidebar pane listing the vault's tasks by status (Doing / Review / ToDo / today's Done), a project filter, buttons that open the task or its backlog item in Obsidian (Windows, macOS and Linux), and a row dropdown that moves a task between Done / Doing / ToDo / Review / Inbox / Archive and marks it blocked, through the `workhub` plugin's `task-cli`, an Inbox toggle, and a quiet row (with in-flight counts) to reopen the pane after it is closed. Kept apart from `workhub` on purpose: a mod that fails to load must never reach the required plugin, and someone who never uses the app should not carry it. At user scope it is safe everywhere because the plugin gates itself: it looks for a vault (`tasks/` and `_ai/`) from the session directory upward and does nothing outside one (T-1475). Claude-only: a mod has no OpenCode form, so `/sync-claude-user-plugins` leaves it out like every plugin outside its closed set. |
+| `workhub-claude-mods` | Optional | **user** | Claude Code *mods* (interface extensions, loaded from `hooks/hooks.json`'s `modules` key rather than as skills or hooks) for a workhub vault. Ships `workhub-tasks`: a sidebar pane listing the vault's tasks by status (Doing / Review / ToDo / today's Done), a project filter, buttons that open the task or its backlog item in Obsidian (Windows, macOS and Linux), and a row dropdown that moves a task between Done / Doing / ToDo / Review / Inbox / Archive and marks it blocked, through the `workhub` plugin's `task-cli`, an Inbox toggle, and a quiet row (with in-flight counts) to reopen the pane after it is closed. Kept apart from `workhub` on purpose: a mod that fails to load must never reach the required plugin, and someone who never uses the app should not carry it. At user scope it is safe everywhere because the plugin gates itself: it looks for a vault (`tasks/` and `_ai/`) from the session directory upward and does nothing outside one (T-1475). Claude-only: a mod has no OpenCode form, so OpenCode leaves it out like every plugin outside the harness set. |
 | `engineering` | Recommended | **user** | Development workflow: the `test-runner` sub-agent, `post-format-project`, and skills (commit, PR, branch, ADR, system design documents, bug investigation, review/test/onboarding guides, …). Test-first development, codebase design, spec/ticket flows and plan grilling are not here: they used to ship as vendored copies of `mattpocock/skills` v1.0.1 and were removed in favor of the upstream `mattpocock-skills@claude-plugins-official` plugin, which carries the current versions (`tdd`, `codebase-design`, `to-spec`, `to-tickets`, `grill-with-docs`, …) — install it at user scope alongside this one to keep those workflows. The serena and context7 MCP launchers it used to carry left for `mcp-serena` and `mcp-context7` (below) — an MCP server can only be switched off by switching off the plugin that registers it, so bundling them here meant paying for a Python toolchain and a pair of language servers to get a commit-message skill, and a serena that failed to start looked like an engineering-workflow failure. Nothing here requires either server. Recommended rather than required because commit messages, branch names and review flow are a team's own conventions, and a team on different ones should be able to switch this off without breaking the app — which is why the app-coupled rule-injection hooks, and the `setup-project-context` / `setup-rules-ex` / `capture-rule` skills that feed them, now live in `workhub`. `setup-all` stays here and delegates to the first two, skipping them with a note when `workhub` is absent. The role-based delegation it used to carry — the `code-explore`, `implementer` and `heavy-implementer` sub-agents and the `inject-role-delegation` hook that told sessions to use them — was removed (T-0451): the injected criteria pushed every session towards delegating against Claude Code's own default, a delegated implementation re-reads context the main session already holds, and `code-explore` duplicated the built-in `Explore` agent. Releasing is deliberately not here — a release procedure is repository-specific, so it belongs in that repository's `.claude/rules/` plus a repository-specific skill (e.g. `workhub`'s `release-app`). |
 | `mcp-serena` | Optional | **user** | The [serena](https://github.com/oraios/serena) MCP server and nothing else: symbol-aware code retrieval and editing (`find_symbol`, `find_referencing_symbols`, `replace_symbol_body`, …), started through a Node launcher that branches on platform so one `.mcp.json` serves Windows and WSL. Needs `uv`/`uvx` on `PATH`, pulls Serena from git on first launch, and starts a language server per language — by far the heaviest thing in this marketplace, which is the whole reason it is separately switchable. Its README carries the troubleshooting for the failure mode that is easiest to misread: an old `~/.serena/serena_config.yml` carrying `token_count_estimator: TIKTOKEN_GPT4O` makes the agent download a tiktoken encoding at startup, which dies with an SSL error on any machine whose TLS is intercepted, and takes the server down with it (T-0283). Off by default everywhere: the vault template's `opencode.json` no longer registers a `serena` server or ships its launcher (T-1359), so OpenCode starts without it too; install this plugin for Claude Code, or add an `mcp` entry that runs the plugin's `mcp/serena-mcp-launcher.mjs` to `opencode.json`, when you want it. |
 | `mcp-context7` | Optional | **user** | The [context7](https://github.com/upstash/context7) MCP server and nothing else: current library and framework documentation, so an answer about a dependency comes from its docs rather than from training data. Needs only Node — it falls back to `npx -y @upstash/context7-mcp`, and a global install just makes startup quicker. No API key. Its own plugin rather than a shared `mcp` one with `mcp-serena`: the two have nothing in common but the transport, and bundling them would mean switching serena off takes context7 with it — which recreates, one level down, exactly the problem the split was made to solve. |
@@ -235,45 +235,39 @@ To diagnose:
 
 ## OpenCode
 
-OpenCode cannot consume Claude Code plugins directly. The vault's
-`.opencode/skills/` (and `.opencode/agent/`) is treated as a **generated
-artifact**: sync scripts materialize skills from the enabled user-scope Claude
-plugins and the vault-local `.claude/skills/` + `.claude/agents/`, record
-hashes in a manifest, and a session-start reminder plugin reports drift
-(missing / stale / diverged / orphan). Never hand-edit synced skills on the
-OpenCode side; edit the plugin source here and re-sync. (The tooling lives in
-`vault-template/.opencode/scripts/`, ported from workhub's predecessor
-repository.)
+OpenCode cannot install Claude Code plugins, so the vault's `.opencode/plugins/`
+use them where Claude Code installed them
+(`~/.claude/plugins/marketplaces/workhub-marketplace/plugins/`). The plugins
+here are the single source; nothing is re-implemented on the OpenCode side.
 
-Plugins are user-scope only, so there is no project allowlist: the template's
-`.claude/settings.json` ships an empty `enabledPlugins`, and what an OpenCode
-session sees is decided per machine. `/sync-claude-skills` mirrors only the
-vault-local skills/agents into the vault's `.opencode/`; everything from
-plugins comes through `/sync-claude-user-plugins`, which copies the harness
-set — `workhub`, `engineering`, `obsidian`, `persona` (required +
-recommended) — to the extent each is enabled in the user
-`~/.claude/settings.json` `enabledPlugins`, into the global OpenCode
-directories (`skills`, `command`, `agent`). The set is deliberately closed: a
-skill syncs mechanically, but a plugin's hooks need a hand-written OpenCode
-port, which exists solely for these four, so anything else stays Claude-only.
-Switching a set member off in Claude Code removes it from OpenCode on the next
-sync — run the user sync with `--prune` to delete its stranded copies. `node
-.opencode/scripts/sync-claude-skills.mjs --prune` likewise deletes
-manifest-tracked orphans on the vault-local side; hand-written targets the
-manifest never recorded are left alone in both cases.
-A sync copies only the skill folder, so a plugin's `scripts/` never reach
-OpenCode. The `workhub` skills call `node "${CLAUDE_PLUGIN_ROOT}/scripts/task-cli.mjs"`
+- **Hooks** are run as they are: a bridge (`plugins/lib/hook-bridge.ts`) feeds
+  the script the payload Claude Code would and applies its answer.
+- **Skills** are registered straight from the plugin folders. The vault's own
+  `.claude/skills/` OpenCode finds by itself.
+- **Commands, agents and custom tools** are the artifacts OpenCode only loads
+  from its own folders, so they are copied when it starts: commands, agents and
+  tools into `~/.config/opencode/`, vault-local agents into `.opencode/agent/`.
+  A manifest records each copy. An untouched copy is updated, or removed when
+  its plugin is disabled; a hand-edited or hand-written file is left alone.
+
+Only the harness set — `workhub`, `engineering`, `obsidian`, `persona`
+(required + recommended) — is carried, each while enabled in `enabledPlugins`
+(user, then project, then local settings; the later one wins). The `memory`
+adapter follows `memory@workhub-marketplace`. Hooks check this on every call;
+skills, commands and agents on the next start. The set is closed because every
+hook needs an OpenCode event wired to it.
+
+The `workhub` skills call `node "${CLAUDE_PLUGIN_ROOT}/scripts/task-cli.mjs"`
 (and `comms-cli.mjs`), which Claude Code resolves and OpenCode does not.
 `.opencode/plugins/plugin-root-env-plugin.ts` closes that gap through the
 `shell.env` hook: every shell command OpenCode runs gets `CLAUDE_PLUGIN_ROOT`
-pointing at the `workhub` plugin where Claude Code installed it
-(`~/.claude/plugins/marketplaces/workhub-marketplace/plugins/workhub`;
-`WORKHUB_PLUGIN_ROOT` overrides). A value already set wins, and a missing
-plugin sets nothing. It covers `workhub` only: some skills of the other set
+pointing at the `workhub` plugin (`WORKHUB_PLUGIN_ROOT` overrides). A value
+already set wins. It covers `workhub` only: some skills of the other set
 members (`engineering`'s guide skills, `persona-compress`) also reference
 `CLAUDE_PLUGIN_ROOT`, and stay unresolved in OpenCode until someone needs them.
 
-
 Migrating an older vault: enable the wanted plugins at user scope from the
-app's Plugins tab (or `claude plugin install`), run the user-scope sync, then
-run the vault-local sync with `--prune` to clear the old project-scope copies.
+app's Plugins tab (or `claude plugin install`), apply the template update,
+remove the files it lists as no longer shipped, and delete the old skill copies
+under `.opencode/skills/` and `~/.config/opencode/skills/`, which OpenCode
+would otherwise still list.

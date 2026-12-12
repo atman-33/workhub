@@ -284,7 +284,10 @@ function main() {
   /** @type {string[]} */
   let entries = [];
   try {
-    entries = readdirSync(rulesDir).filter((f) => f.toLowerCase().endsWith(".md"));
+    // Subfolders included, as Claude Code reads `.claude/rules`.
+    entries = readdirSync(rulesDir, { recursive: true, encoding: "utf8" }).filter((f) =>
+      f.toLowerCase().endsWith(".md"),
+    );
   } catch {
     emit(null);
     return;

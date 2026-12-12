@@ -5,15 +5,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  computeToolBucketDrift,
-  copyToolToTarget,
-  discoverUserScopeSources,
+  discoverPluginSkills,
   hashArtifact,
   hashDirectory,
   hashFile,
-  hashToolSource,
-  hashToolTarget,
-  workhubPluginRoot,
+  isPluginEnabled,
+  syncUserPlugins,
 } from "./claude-plugin-sync-core.mjs";
 
 /**
@@ -156,145 +153,92 @@ describe("hashArtifact", () => {
   });
 });
 
-describe("custom tools", () => {
-  let pluginRoot = "";
-  let ocRoot = "";
+describe("enabled plugins and sync", () => {
+  const saved = { ...process.env };
+  let base = "";
+  let cwd = "";
+  let marketplaces = "";
+  let oc = "";
 
-  const listOutput = [
-    "> workhub@workhub-marketplace",
-    "  Version: 0.50.10",
-    "  Scope: user",
-    "  Status: enabled",
-    "",
-  ].join("\n");
-
-  function writeTool(rel, content) {
-    const abs = join(pluginRoot, "workhub-marketplace", "plugins", "workhub", "opencode-tools", rel);
-    mkdirSync(join(abs, ".."), { recursive: true });
-    writeFileSync(abs, content, "utf8");
-    return abs;
-  }
+  const put = (file, content) => {
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, content, "utf8");
+  };
+  const inPlugin = (plugin, rel) =>
+    join(marketplaces, "workhub-marketplace", "plugins", plugin, rel);
+  const enable = (file, map) =>
+    put(file, JSON.stringify({ enabledPlugins: map }));
+  const userSettings = (names) =>
+    enable(
+      process.env.CLAUDE_USER_SETTINGS,
+      Object.fromEntries(names.map((n) => [`${n}@workhub-marketplace`, true])),
+    );
+  const sync = () => syncUserPlugins({ cwd, marketplacesRoot: marketplaces, openCodeGlobalRoot: oc });
 
   beforeEach(() => {
-    pluginRoot = mkdtempSync(join(tmpdir(), "workhub-plugin-root-"));
-    ocRoot = mkdtempSync(join(tmpdir(), "workhub-oc-root-"));
-    writeTool("tools/show-image.ts", "export default 1;\n");
-    writeTool("lib/img-daemon.ts", "daemon 1\n");
-  });
-
-  afterEach(() => {
-    rmSync(pluginRoot, { recursive: true, force: true });
-    rmSync(ocRoot, { recursive: true, force: true });
-  });
-
-  function discover() {
-    return discoverUserScopeSources({
-      claudePluginsRoot: pluginRoot,
-      openCodeGlobalRoot: ocRoot,
-      listOutput,
-      enabledRefs: new Set(["workhub@workhub-marketplace"]),
-    });
-  }
-
-  it("discovers tools from the workhub plugin only", () => {
-    const { toolsSources, targets } = discover();
-    expect(toolsSources).toHaveLength(1);
-    expect(toolsSources[0]).toMatchObject({ kind: "tool", name: "show-image.ts" });
-    expect(targets.toolsTarget.endsWith("tools")).toBe(true);
-    expect(targets.toolsLibTarget.endsWith("lib")).toBe(true);
-  });
-
-  it("copies the tool file plus companion lib files", () => {
-    const { toolsSources, targets } = discover();
-    const result = copyToolToTarget(toolsSources[0], targets.toolsTarget, targets.toolsLibTarget, false);
-    expect(result.copied).toBe(true);
-    expect(readFileSync(join(targets.toolsTarget, "show-image.ts"), "utf8")).toBe("export default 1;\n");
-    expect(readFileSync(join(targets.toolsLibTarget, "img-daemon.ts"), "utf8")).toBe("daemon 1\n");
-    // Second copy without --force leaves the target alone (hand-edit safe).
-    expect(copyToolToTarget(toolsSources[0], targets.toolsTarget, targets.toolsLibTarget, false)).toEqual({
-      copied: false,
-      reason: "exists",
-    });
-  });
-
-  it("hashes lib companions but ignores unrelated files in the global lib/", () => {
-    const { toolsSources, targets } = discover();
-    copyToolToTarget(toolsSources[0], targets.toolsTarget, targets.toolsLibTarget, false);
-    const before = hashToolTarget(
-      join(targets.toolsTarget, "show-image.ts"),
-      targets.toolsLibTarget,
-      toolsSources[0].libDir,
-    );
-    writeFileSync(join(targets.toolsLibTarget, "other-tool-helper.ts"), "unrelated\n");
-    expect(
-      hashToolTarget(join(targets.toolsTarget, "show-image.ts"), targets.toolsLibTarget, toolsSources[0].libDir),
-    ).toBe(before);
-    // A shipped companion change moves the source hash.
-    const sourceBefore = hashToolSource(toolsSources[0].sourcePath, toolsSources[0].libDir);
-    writeTool("lib/img-daemon.ts", "daemon 2\n");
-    expect(hashToolSource(toolsSources[0].sourcePath, toolsSources[0].libDir)).not.toBe(sourceBefore);
-  });
-
-  it("reports synced then stale-source through computeToolBucketDrift", () => {
-    const { toolsSources, targets } = discover();
-    expect(
-      computeToolBucketDrift({
-        sources: toolsSources,
-        toolsTargetDir: targets.toolsTarget,
-        libTargetDir: targets.toolsLibTarget,
-        manifestBucket: {},
-      })[0].status,
-    ).toBe("missing");
-    copyToolToTarget(toolsSources[0], targets.toolsTarget, targets.toolsLibTarget, false);
-    const source = toolsSources[0];
-    const manifestBucket = {
-      [`${source.kind}/${source.name}`]: {
-        pluginRef: source.pluginRef,
-        kind: source.kind,
-        name: source.name,
-        sourceHash: hashToolSource(source.sourcePath, source.libDir),
-        targetHash: hashToolTarget(
-          join(targets.toolsTarget, source.name),
-          targets.toolsLibTarget,
-          source.libDir,
-        ),
-        copiedAt: "2026-11-03T00:00:00.000Z",
-      },
-    };
-    const synced = computeToolBucketDrift({
-      sources: toolsSources,
-      toolsTargetDir: targets.toolsTarget,
-      libTargetDir: targets.toolsLibTarget,
-      manifestBucket,
-    });
-    expect(synced[0].status).toBe("synced");
-    writeTool("lib/img-daemon.ts", "daemon 2\n");
-    const stale = computeToolBucketDrift({
-      sources: toolsSources,
-      toolsTargetDir: targets.toolsTarget,
-      libTargetDir: targets.toolsLibTarget,
-      manifestBucket,
-    });
-    expect(stale[0].status).toBe("stale-source");
-  });
-});
-
-describe("workhubPluginRoot", () => {
-  const saved = process.env.WORKHUB_PLUGIN_ROOT;
-  afterEach(() => {
-    if (saved === undefined) delete process.env.WORKHUB_PLUGIN_ROOT;
-    else process.env.WORKHUB_PLUGIN_ROOT = saved;
-  });
-
-  it("resolves under the marketplace checkout by default", () => {
+    base = mkdtempSync(join(tmpdir(), "workhub-oc-sync-"));
+    cwd = join(base, "vault");
+    marketplaces = join(base, "marketplaces");
+    oc = join(base, "opencode");
+    mkdirSync(cwd, { recursive: true });
+    process.env.CLAUDE_USER_SETTINGS = join(base, "settings.json");
     delete process.env.WORKHUB_PLUGIN_ROOT;
-    expect(workhubPluginRoot("m/root").split("\\").join("/")).toBe(
-      "m/root/workhub-marketplace/plugins/workhub",
-    );
+    delete process.env.PERSONA_PLUGIN_ROOT;
+    userSettings(["workhub", "engineering"]);
+    put(inPlugin("workhub", "skills/demo/SKILL.md"), "---\nname: demo\ndescription: >\n  Two\n  lines.\n---\nBody\n");
+    put(inPlugin("workhub", "agents/helper.md"), "---\nname: helper\ndescription: Helps\ntools: Read\n---\nPrompt\n");
+    put(inPlugin("workhub", "opencode-tools/tools/show.ts"), "export default 1;\n");
+    put(inPlugin("workhub", "opencode-tools/lib/daemon.ts"), "daemon\n");
+    put(inPlugin("engineering", "commands/build.md"), "Build\n");
+    put(inPlugin("strategy", "skills/other/SKILL.md"), "---\nname: other\n---\n");
   });
 
-  it("lets WORKHUB_PLUGIN_ROOT override", () => {
-    process.env.WORKHUB_PLUGIN_ROOT = "/custom/workhub";
-    expect(workhubPluginRoot("ignored")).toBe("/custom/workhub");
+  afterEach(() => {
+    process.env = { ...saved };
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it("lets project and then local settings override the user's", () => {
+    enable(join(cwd, ".claude", "settings.json"), { "engineering@workhub-marketplace": false });
+    expect(isPluginEnabled("engineering", cwd)).toBe(false);
+    enable(join(cwd, ".claude", "settings.local.json"), { "engineering@workhub-marketplace": true });
+    expect(isPluginEnabled("engineering", cwd)).toBe(true);
+    expect(isPluginEnabled("persona", cwd)).toBe(false);
+  });
+
+  it("reads skills of enabled harness plugins only", () => {
+    userSettings(["workhub", "strategy"]);
+    const skills = discoverPluginSkills({ cwd, marketplacesRoot: marketplaces });
+    expect(skills.map((s) => s.id)).toEqual(["demo"]);
+    expect(skills[0]).toMatchObject({ description: "Two lines.", content: "Body\n" });
+    // opencode drops a skill carrying a key that is present but undefined.
+    expect(Object.keys(skills[0])).not.toContain("autoinvoke");
+  });
+
+  it("copies commands, agents and tools, then follows source changes", () => {
+    expect(sync().copied).toEqual(["command/build.md", "agent/helper.md", "tool/show.ts"]);
+    expect(readFileSync(join(oc, "agent", "helper.md"), "utf8")).toContain("mode: subagent");
+    expect(readFileSync(join(oc, "lib", "daemon.ts"), "utf8")).toBe("daemon\n");
+    expect(sync().copied).toEqual([]);
+    put(inPlugin("engineering", "commands/build.md"), "Build 2\n");
+    expect(sync().copied).toEqual(["command/build.md"]);
+  });
+
+  it("removes a disabled plugin's copies but keeps hand edits", () => {
+    sync();
+    put(join(oc, "agent", "helper.md"), "mine\n");
+    userSettings([]);
+    const report = sync();
+    expect(report.removed).toEqual(["command/build.md", "tool/show.ts"]);
+    expect(report.kept).toEqual(["agent/helper.md"]);
+    expect(readFileSync(join(oc, "agent", "helper.md"), "utf8")).toBe("mine\n");
+  });
+
+  it("never takes over a file it did not write", () => {
+    put(join(oc, "command", "build.md"), "my own build\n");
+    expect(sync().kept).toEqual(["command/build.md"]);
+    userSettings([]);
+    sync();
+    expect(readFileSync(join(oc, "command", "build.md"), "utf8")).toBe("my own build\n");
   });
 });
