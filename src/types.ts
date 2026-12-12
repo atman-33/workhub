@@ -118,6 +118,9 @@ export interface Settings {
   /** Whether the language above is reminded to the agent every turn, in both
    * Claude Code and OpenCode (T-0388). */
   response_language_inject: boolean;
+  /** Whether the worktree guard hook asks the owner before an agent creates a
+   * git worktree the task did not ask for. Off by default. */
+  worktree_guard: boolean;
   /** Free-form instructions appended to every agent prompt (launch and copy
    * alike). Empty = nothing appended; whitespace is normalized by the backend
    * so the prompt survives being quoted into a one-line command — except in a

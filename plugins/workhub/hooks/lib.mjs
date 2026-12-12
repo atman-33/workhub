@@ -150,7 +150,7 @@ function resolveVaultForLanguage() {
  * Reads `<vault>/.workhub/settings.json`'s `settings` object, or `null` when
  * there is no vault, no file, or the file cannot be parsed.
  */
-function readVaultSettings(vaultPath) {
+export function readVaultSettings(vaultPath) {
   try {
     const doc = JSON.parse(readFileSync(join(vaultPath, ".workhub", "settings.json"), "utf8"));
     return doc && typeof doc.settings === "object" ? doc.settings : null;
@@ -256,6 +256,18 @@ export function activeTaskWorktree(vault, sessionId) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Is the worktree guard switched on? Only an explicit `worktree_guard: true`
+ * in the vault's `.workhub/settings.json` turns it on; no vault, no file, no
+ * key or an unreadable file all mean off, matching the setting's default.
+ *
+ * @param {string | null} vault
+ */
+export function worktreeGuardEnabled(vault) {
+  if (!vault) return false;
+  return readVaultSettings(vault)?.worktree_guard === true;
 }
 
 /**

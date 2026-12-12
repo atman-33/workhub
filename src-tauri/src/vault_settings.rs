@@ -49,6 +49,10 @@ const VAULT_SCOPED: &[&str] = &[
     // Whether the language above is reminded to the agent every turn
     // (T-0388) — same reasoning as `language` itself.
     "response_language_inject",
+    // Whether the worktree guard hook asks before an agent creates a worktree
+    // the task did not ask for — an owner-level working preference, like the
+    // reminder above.
+    "worktree_guard",
     // Which language the app is read in (T-0409); replaced the schedule-only
     // `schedule_locale`, aliased below.
     "ui_locale",

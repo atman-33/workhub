@@ -423,6 +423,9 @@ export const en = {
   "settings.agents.remindEveryTurn.label": "Remind the agent every turn",
   "settings.agents.remindEveryTurn.description":
     "Injects a one-line reminder of the Language setting into every prompt, in both Claude Code and OpenCode — static instructions alone were not enough to stop a session drifting into English mid-way.",
+  "settings.agents.worktreeGuard.label": "Worktree guard",
+  "settings.agents.worktreeGuard.description":
+    "When on, Claude Code asks you before an agent creates a git worktree for a task that does not set `worktree: true`. Off by default, since the prompt stalls unattended runs such as a task chain.",
   "settings.agents.customPrompt.label": "Custom prompt",
   "settings.agents.customPrompt.description":
     "Appended to the end of every task prompt, both when launching an agent and when copying the prompt. Line breaks are collapsed into spaces unless the copy below keeps them.",

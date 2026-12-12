@@ -215,6 +215,13 @@ pub struct Settings {
     /// `language` itself: whether the reminder fires is the team's call.
     #[serde(default = "default_true")]
     pub response_language_inject: bool,
+    /// Whether the `worktree-guard` hook asks the owner before an agent creates
+    /// a git worktree for a task that does not set `worktree: true`. Off by
+    /// default: the ask stalls unattended runs such as a task chain, so it is
+    /// switched on only when wanted. Vault-scoped; the hook reads it from
+    /// `<vault>/.workhub/settings.json`.
+    #[serde(default)]
+    pub worktree_guard: bool,
     /// Free-form instructions appended to every agent prompt, both when
     /// launching an agent and when copying the prompt (T-0078). Empty by
     /// default. Whitespace is normalized before it is embedded — see
@@ -593,6 +600,7 @@ impl Default for Settings {
             clips_rect: None,
             language: default_task_language(),
             response_language_inject: true,
+            worktree_guard: false,
             custom_prompt: String::new(),
             prompt_copy_multiline: true,
             claude_desktop_mode: default_claude_desktop_mode(),
