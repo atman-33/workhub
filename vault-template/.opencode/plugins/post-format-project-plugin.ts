@@ -1,52 +1,33 @@
 import { Plugin } from "@opencode/plugin";
-import {
-  collectTouchedPaths,
-  findSiblingTargetProject,
-  isWriteTool,
-  loadProjectContextConfig,
-  normalizePath,
-  resolveFormatCommands,
-  runFormatCommands,
-} from "./lib/project-context-core.ts";
+import { runHook } from "./lib/hook-bridge.ts";
+import { fileToolCalls, normalizePath } from "./lib/project-context-core.ts";
 
+// Longer than the hook's own per-command timeout.
+const FORMAT_HOOK_TIMEOUT_MS = 130_000;
+
+// Format commands of the registered project a file was written in
+// (engineering post-format-project.mjs).
 export default Plugin.define({
   id: "post-format-project",
   async setup(ctx) {
     const workspaceRoot = normalizePath(ctx.location.directory);
 
-    await ctx.tool.hook("execute.after", (event) => {
-      if (event.status !== "completed") {
-        return;
-      }
-      if (!isWriteTool(event.tool)) {
-        return;
-      }
+    await ctx.tool.hook("execute.after", async (event) => {
+      if (event.status !== "completed") return;
 
-      // Re-read per call: the config may be (re)generated during the session.
-      const projectConfig = loadProjectContextConfig(
-        workspaceRoot + "/.claude/project-context.json",
-      );
-      if (!projectConfig) {
-        return;
-      }
-
-      const touchedPaths = collectTouchedPaths(event.input);
-      for (const touchedPath of touchedPaths) {
-        const target = findSiblingTargetProject(
-          touchedPath,
+      for (const call of fileToolCalls(event.tool, event.input)) {
+        if (call.tool === "Read") continue;
+        await runHook({
+          plugin: "engineering",
+          script: "hooks/scripts/post-format-project.mjs",
           workspaceRoot,
-          projectConfig,
-        );
-        if (!target) {
-          continue;
-        }
-
-        const commands = resolveFormatCommands(projectConfig, target.project);
-        if (commands.length === 0) {
-          continue;
-        }
-
-        runFormatCommands(target.root, commands);
+          payload: {
+            session_id: event.sessionID,
+            tool_name: call.tool,
+            tool_input: { file_path: call.filePath },
+          },
+          timeoutMs: FORMAT_HOOK_TIMEOUT_MS,
+        });
       }
     });
   },

@@ -14,7 +14,7 @@ import { resolvePersonaInjection } from "../scripts/lib/claude-plugin-sync-core.
 // are skipped: they run as child sessions carrying a parentID, while the main
 // session does not.
 //
-// Gating is live on every message: the user `enabledPlugins` must contain
+// Gating is live on every message: `enabledPlugins` must contain
 // `persona@workhub-marketplace` AND `persona.json` must resolve enabled.
 // Anything else (plugin off, state off, no characters installed) stays silent,
 // so disabling persona in Claude Code or the Persona tab takes it out of

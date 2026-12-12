@@ -39,11 +39,9 @@ Two consequences worth keeping in mind before changing any of them:
 - **OpenCode gets there from the other direction.** It has no question tool to
   hook, so `vault-template/.opencode/plugins/secretary-plugin.ts` *provides*
   the sanctioned one (`ask_owner`) and puts the check inside it — enforcement
-  in our own code rather than a hook the model might route around. Two things
-  make that work: the `tool` helper is imported **dynamically** (it is a
-  runtime value, and a host without it must degrade to injection-only rather
-  than fail to load), and `sync-claude-skills.mjs` now carries plugin
-  `agents/` into `.opencode/agent/`, rewriting the frontmatter
+  in our own code rather than a hook the model might route around. The injected
+  rules are `identity-inject.mjs`'s own output, and the plugin's `agents/` reach
+  OpenCode through the startup copy, which rewrites the frontmatter
   (`claudeAgentToOpenCode`). `model:` is dropped there on purpose — Claude's
   short aliases ("haiku") are not OpenCode model ids, and guessing a provider
   would break every setup that uses a different one.

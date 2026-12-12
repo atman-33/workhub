@@ -28,9 +28,7 @@ the vault copy so there is one source of truth.
 
 ## OpenCode
 
-`.opencode/scripts/sync-claude-skills.mjs` mirrors this folder into
-`.opencode/skills/` (agents from `.claude/agents/` into `.opencode/agent/`).
-Plugin skills reach OpenCode through a different path — the user-scope sync
-(`sync-claude-user-plugins.mjs`) copies the enabled harness-set plugins
-(workhub, engineering, obsidian, persona) into the global OpenCode
-directories — so a vault-local name never collides with a plugin one.
+OpenCode reads this folder itself. Agents from `.claude/agents/` are copied into
+`.opencode/agent/` when it starts, rewritten into its frontmatter. Skills of the
+enabled harness-set plugins (workhub, engineering, obsidian, persona) are
+registered from where Claude Code installed them.

@@ -25,6 +25,7 @@ import {
   safeReadText,
   stripInjectedBlocks,
 } from "./lib/project-context-core.ts";
+import { isPluginEnabled } from "../scripts/lib/claude-plugin-sync-core.mjs";
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -167,6 +168,8 @@ export default Plugin.define({
   id: "memory",
   async setup(ctx) {
     const workspaceRoot = normalizePath(ctx.location.directory);
+    // Off in Claude Code means off here too.
+    if (!isPluginEnabled("memory", workspaceRoot)) return;
     // Session ids confirmed as sub-agent (or confirmed main) sessions.
     const sessionKind = new Map<string, boolean>();
     const capturedAt = new Map<string, number>();

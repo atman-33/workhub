@@ -1,6 +1,6 @@
 ---
 name: vault-setup
-description: Set up a machine to work with a workhub vault - check/install required software (git, Node.js, Claude Code, OpenCode), initialize the vault if needed, wire up Claude plugins, and run the OpenCode sync scripts. Use when onboarding a new machine, after a fresh vault-init, or when the harness feels half-configured.
+description: Set up a machine to work with a workhub vault - check/install required software (git, Node.js, Claude Code, OpenCode), initialize the vault if needed, wire up Claude plugins, and check the OpenCode side. Use when onboarding a new machine, after a fresh vault-init, or when the harness feels half-configured.
 argument-hint: "[vault-path]"
 ---
 
@@ -25,7 +25,7 @@ Probe each tool and collect what is missing (do not install yet):
 | Tool | Check | Needed for |
 |---|---|---|
 | git | `git --version` | repos, plugin marketplace fetch |
-| Node.js ≥ 20 | `node --version` | `.opencode/scripts/*.mjs` sync scripts |
+| Node.js ≥ 20 | `node --version` | hook scripts run by both harnesses |
 | Claude Code | `claude --version` | the primary agent harness |
 | OpenCode | `opencode --version` | optional second agent; skip if unused |
 | Obsidian | Windows: `Test-Path "$env:LOCALAPPDATA\Obsidian"` | optional, human vault editing |
@@ -69,21 +69,13 @@ Obsidian, OpenCode, and herdr are optional — offer, don't push.
 3. Remind the user to register target repositories in
    `.claude/project-context.json` (`projects[]` with `name`/`path`).
 
-## 5. OpenCode sync (skip if OpenCode is not used)
+## 5. OpenCode (skip if OpenCode is not used)
 
-Run from the vault root, and report each script's copied/skipped/missing
-output:
-
-```bash
-node .opencode/scripts/sync-claude-skills.mjs        # vault-local .claude/skills|agents -> .opencode/skills|agent
-node .opencode/scripts/sync-claude-user-plugins.mjs  # enabled user-scope plugins -> global OpenCode command/skills/agent
-node .opencode/scripts/check-claude-plugin-sync.mjs  # verify nothing is stale
-```
-
-Add `--force` to the sync scripts only when the user asks to overwrite
-existing targets. For WSL-against-Windows setups, set `CLAUDE_PLUGINS_ROOT`
-and `OPENCODE_GLOBAL_ROOT` first (see
-`.opencode/commands/sync-claude-user-plugins.md` in the vault).
+Nothing to sync: the vault's `.opencode/plugins/` run the Claude plugins' hooks
+and read their skills where they are installed, and copy commands and agents
+each time OpenCode starts. It needs the plugins from step 4. For
+WSL-against-Windows setups, set `CLAUDE_PLUGINS_ROOT`, `CLAUDE_USER_SETTINGS`
+and `OPENCODE_GLOBAL_ROOT` before starting OpenCode.
 
 ## 6. Optional extras
 
@@ -97,6 +89,6 @@ and `OPENCODE_GLOBAL_ROOT` first (see
 - `claude plugin list` shows `workhub` at user scope (`engineering` too, if the user wants it).
 - `<vault>/_ai/index/tasks.json` exists (open the workhub app once, or run
   the `task-list` skill to trigger a scan).
-- If OpenCode is used, `check-claude-plugin-sync.mjs` reports clean.
+- If OpenCode is used, `opencode` started in the vault lists the `workhub` skills.
 - Summarize what was installed, what was skipped, and any manual follow-ups
   (trust prompt, project-context.json entries).

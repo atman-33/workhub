@@ -12,7 +12,7 @@ export const helpEn: HelpSections = {
   "setup": {
     short: "Initial setup",
     title: "Initial setup",
-    body: `A few steps to get workhub ready on a new machine. The fastest path is to run the \`vault-setup\` skill in Claude Code from the vault folder — it checks and installs the prerequisites, initializes the vault, wires up the plugins, and syncs OpenCode. To do it by hand:
+    body: `A few steps to get workhub ready on a new machine. The fastest path is to run the \`vault-setup\` skill in Claude Code from the vault folder — it checks and installs the prerequisites, initializes the vault, wires up the plugins, and checks OpenCode. To do it by hand:
 
 1. **Install the prerequisite software.** \`git\`, \`Node.js\` (≥ 20), and \`Claude Code\` are required. \`Obsidian\` (edit the vault by hand), \`OpenCode\` (optional second agent), and \`herdr\` (the default launcher — workhub opens each AI task in a fresh herdr workspace) are optional but recommended. The \`vault-setup\` skill probes for these and offers the install commands.
 2. **Create the task vault, and let the app set it up.** On first launch the **Tasks** tab asks you to choose a folder — pick an empty one (e.g. \`C:/obsidian/workhub-vault\`). Choosing it opens the **setup dialog**, which names three steps and runs them together on one press: expand the bundled template into the folder, register the marketplace, and switch on the \`workhub\` plugin at user scope. Each step is skipped when it is already done, so the dialog is safe to re-open; a failed step offers a retry and the command to run by hand. Press **Later** and a banner keeps the way back. You can change the folder later in **⚙ Settings → Vault folder**; **Init vault** stays in the toolbar for re-applying the template.
@@ -102,7 +102,7 @@ Settings, voice history, and downloaded voice models are stored under \`~/.workh
 - **Answering**: filed questions are ordinary Markdown — open \`_ai/comms/\` in Obsidian, write under \`## Answer\`, and set \`status: answered\`. The next session on that task reads the answer before doing anything else.
 - **Growing it**: the policy's *Promoted rules* section is where answered questions turn into standing rules, and *Preferences* is where standing leanings go. Agents are told to add there when an answer is one of those, so the note grows on its own. The more it holds, the less you are asked.
 - **Switch**: **⚙ Settings → Agents → Consult the secretary before asking me** (**off by default**) controls the subagent only. Consulting it costs tokens; with the switch off nothing is consulted, but your profile is still read and questions still arrive with a recommendation. Deleting the policy note turns off both.
-- **Both agent CLIs**: Claude Code sessions get this through the workhub plugin's hooks. OpenCode sessions get it through \`.opencode/plugins/secretary-plugin.ts\`, where filing a question is a tool the agent calls (\`ask_owner\`). Run \`/sync-claude-skills\` in the vault once so the secretary agent itself lands in \`.opencode/agent/\`.`,
+- **Both agent CLIs**: Claude Code sessions get this through the workhub plugin's hooks. OpenCode sessions get it through \`.opencode/plugins/secretary-plugin.ts\`, where filing a question is a tool the agent calls (\`ask_owner\`). OpenCode copies the secretary agent itself into its agent folder when it starts.`,
   },
   "custom-prompt": {
     short: "Your own instructions",
