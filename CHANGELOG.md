@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.182.0 (2026-12-12)
+
+- **The worktree guard is now a setting, off by default** (PR #530). The guard asked the owner before every worktree creation on a task without `worktree: true`, which stalled unattended runs such as a task chain on a question nobody was there to answer. Settings → Agents has a new "Worktree guard" switch, kept in the vault's settings like the language reminder. While it is off the hook lets every call through; switch it on when you want the question back. A vault updated to this version starts with the guard off, so turn the switch on to keep the old behaviour. The `task-start` rule stands either way: never create a worktree on your own for a task that did not ask for one. The `workhub` plugin is 0.65.0.
+
 ## 0.181.0 (2026-12-10)
 
 - **The mods Tasks pane shows tasks in execution order, and Claude can set that order** (PR #529). The pane sorted every column by task id, so a planned sequence or a dependency never showed. Open columns now follow the per-status `order` the app's board already keeps, with never-ordered tasks last by id. `task-cli reorder <id>...` puts the listed tasks at the top of their column in that order, and `task-cli move <id> --before|--after <id>` moves one task and writes only its own file when it can. Both warn when a task lands above a predecessor it depends on, and neither touches `updated`. The new `task-sequence` skill proposes an order from `depends_on`, `blocked`, `due` and `priority`, and writes it once the owner approves, so nobody drags rows one by one. The vault's `tasks.md` rule now names `reorder` / `move` as the way to change `order`; a vault picks that up on its next template update. The `workhub` plugin is 0.64.0 and `workhub-claude-mods` is 0.11.0.
