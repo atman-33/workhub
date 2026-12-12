@@ -38,6 +38,7 @@ delegates to the first two.
 | Hook | Trigger | Purpose |
 |------|---------|---------|
 | `profile-inject` | SessionStart | Point the session at the owner's `memory/identity/` — `decision-policy.md`, `decision-log.md` and `about-me.md` |
+| `local-instructions-budget` | SessionStart | Warn when the vault's `CLAUDE.local.md` exceeds 4 KB; silent otherwise |
 | `harness/inject-project-context` | SessionStart | Inject the app's registered projects — see [Harness hooks](#harness-hooks) |
 | `harness/inject-target-rules` | PreToolUse (Read/Edit/Write) | Inject a sibling repository's `CLAUDE.md` and `.claude/rules` |
 | `harness/inject-extended-rules` | PreToolUse (Read/Edit/Write) | Inject the vault's `.claude/rules-ex` rules that target other repositories |

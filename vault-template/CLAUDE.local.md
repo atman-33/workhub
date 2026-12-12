@@ -8,6 +8,15 @@ Put personal or machine-specific guidance here rather than editing `CLAUDE.md`,
 which the app keeps in sync with its bundled template. Where this file and
 `CLAUDE.md` disagree, this file wins.
 
+This file is loaded in every session, so keep only what every session needs.
+The `workhub` plugin warns when it exceeds 4 KB. Put anything else where it
+loads on demand:
+
+- One project's rules: `.claude/rules/project-<slug>.md` with
+  `paths: projects/NNNN-<slug>/**`
+- Rules for a target repository's code: that repository's `.claude/rules/`
+- Decisions, background and history: the wiki (`memory/wiki/`)
+
 Delete the placeholder below and write whatever you need — or leave the file
 empty, which simply means "no local instructions".
 
