@@ -1,8 +1,10 @@
 /**
- * The worktree guard (T-0389): a worktree is created without a question only
- * when the session's task sets `worktree: true`. What is pinned here is which
- * calls count as "creating a worktree" and that the owner is asked in every
- * other case — including a session with no task at all.
+ * The worktree guard (T-0389): with the `worktree_guard` setting on, a worktree
+ * is created without a question only when the session's task sets
+ * `worktree: true`. What is pinned here is which calls count as "creating a
+ * worktree", that the owner is asked in every other case — including a session
+ * with no task at all — and that the guard does nothing while the setting is
+ * off (its default).
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -46,7 +48,16 @@ describe("worktree guard", () => {
     vault = mkdtempSync(join(os.tmpdir(), "workhub-worktree-guard-"));
     mkdirSync(join(vault, "_ai", "state", "sessions"), { recursive: true });
     mkdirSync(join(vault, "tasks"));
+    setGuard(true);
   });
+
+  function setGuard(value) {
+    mkdirSync(join(vault, ".workhub"), { recursive: true });
+    writeFileSync(
+      join(vault, ".workhub", "settings.json"),
+      JSON.stringify({ version: 1, settings: value === undefined ? {} : { worktree_guard: value } }),
+    );
+  }
 
   afterEach(() => {
     rmSync(vault, { recursive: true, force: true });
@@ -99,6 +110,21 @@ describe("worktree guard", () => {
   it("asks when the session has no task", () => {
     const out = run("no-task");
     expect(out.hookSpecificOutput.permissionDecision).toBe("ask");
+  });
+
+  it("stays silent when the setting is off, whatever the task says", () => {
+    startTask("s-off", "T-2", "");
+    setGuard(false);
+    expect(run("s-off")).toBeNull();
+    expect(run("no-task")).toBeNull();
+  });
+
+  it("is off when the setting is missing or the settings file is absent", () => {
+    startTask("s-off", "T-2", "");
+    setGuard(undefined);
+    expect(run("s-off")).toBeNull();
+    rmSync(join(vault, ".workhub"), { recursive: true, force: true });
+    expect(run("s-off")).toBeNull();
   });
 
   it("stays out of unrelated commands", () => {

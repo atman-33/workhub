@@ -12,6 +12,10 @@
 // Asking rather than denying is deliberate: the owner may well say yes, and a
 // denial would leave no way to go ahead once they had.
 //
+// Off unless the owner switches on Settings -> Agents -> Worktree guard
+// (`worktree_guard` in the vault's settings.json): the question stalls an
+// unattended run such as a task chain, so it is opt-in.
+//
 // Acts in every session, not only vault ones: tasks run in the target
 // repository, which is exactly where a worktree gets created.
 import {
@@ -19,13 +23,17 @@ import {
   createsWorktree,
   readPayload,
   resolveConfiguredVault,
+  worktreeGuardEnabled,
 } from "./lib.mjs";
 
 try {
   const payload = readPayload();
   if (!createsWorktree(payload.tool_name, payload.tool_input)) process.exit(0);
 
-  const task = activeTaskWorktree(resolveConfiguredVault(), payload.session_id);
+  const vault = resolveConfiguredVault();
+  if (!worktreeGuardEnabled(vault)) process.exit(0);
+
+  const task = activeTaskWorktree(vault, payload.session_id);
   if (task?.worktree) process.exit(0);
 
   const why = task

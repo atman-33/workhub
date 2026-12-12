@@ -413,6 +413,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
   "settings.agents.remindEveryTurn.label": "エージェントに毎回リマインドする",
   "settings.agents.remindEveryTurn.description":
     "Language 設定の1行リマインダーを、Claude Code と OpenCode の両方で毎回のプロンプトに挿入します — 静的な指示だけではセッションが途中で英語に戻るのを止められませんでした。",
+  "settings.agents.worktreeGuard.label": "worktree ガード",
+  "settings.agents.worktreeGuard.description":
+    "オンにすると、`worktree: true` でないタスクでエージェントが git worktree を作ろうとしたとき、Claude Code が確認を求めます。タスクの連続実行などで止まってしまうため、デフォルトはオフです。",
   "settings.agents.customPrompt.label": "カスタムプロンプト",
   "settings.agents.customPrompt.description":
     "エージェントの起動時とプロンプトのコピー時の両方で、すべてのタスクプロンプトの末尾に追加されます。改行は、下のコピーがそれを保持しない限りスペースにまとめられます。",

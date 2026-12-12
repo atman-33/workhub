@@ -196,8 +196,10 @@ argument-hint: "<task-id>"
    When `worktree` is unset/false, work directly in the resolved repository as
    before — and **never create a worktree on your own**, not even to keep
    clear of parallel work in the same working tree. Ask the owner first. The
-   workhub plugin's worktree guard puts that question in front of every
-   worktree creation on a task that did not opt in (T-0389).
+   workhub plugin's worktree guard, when the owner has switched it on in
+   Settings, puts that question in front of every worktree creation on a task
+   that did not opt in (T-0389). It is off by default, so the rule above holds
+   with or without it.
    Likewise, do not run two tasks (or two implementing subagents) in parallel
    in one working tree without asking: parallel work there is what makes a
    worktree look necessary in the first place.

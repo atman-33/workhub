@@ -110,6 +110,7 @@ const DEFAULTS: Settings = {
   diagram_collapsed_kinds: [],
   diagram_list_sort: "updated",
   response_language_inject: true,
+  worktree_guard: false,
   custom_prompt: "",
   prompt_copy_multiline: true,
   claude_desktop_mode: "code",
@@ -563,6 +564,21 @@ export function SettingsDialog({ open, settings, onClose, onSave }: Props) {
                   <Switch
                     checked={draft.response_language_inject}
                     onCheckedChange={(v) => setDraft({ ...draft, response_language_inject: v })}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5 pt-1">
+                <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  {t("settings.agents.worktreeGuard.label")}
+                  <VaultScopedBadge />
+                </label>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[10px] leading-tight text-muted-foreground/70">
+                    {t("settings.agents.worktreeGuard.description")}
+                  </p>
+                  <Switch
+                    checked={draft.worktree_guard}
+                    onCheckedChange={(v) => setDraft({ ...draft, worktree_guard: v })}
                   />
                 </div>
               </div>
