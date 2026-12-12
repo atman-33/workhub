@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.183.0 (2026-12-12)
+
+- **You are told when `CLAUDE.local.md` grows too large** (PR #531). Every session of a vault loads that file, and agents record standing instructions in it, so it only grew, and rules for one project rode along into every other session. The `workhub` plugin now checks its size at session start: above 4 KB the agent is told to tell you and to propose moving entries to path-scoped rules, the target repository or the wiki. Under the limit it adds nothing. New vaults also get that guidance in the seeded file; an existing `CLAUDE.local.md` is never touched. The `workhub` plugin is 0.66.0.
+
 ## 0.182.0 (2026-12-12)
 
 - **The worktree guard is now a setting, off by default** (PR #530). The guard asked the owner before every worktree creation on a task without `worktree: true`, which stalled unattended runs such as a task chain on a question nobody was there to answer. Settings → Agents has a new "Worktree guard" switch, kept in the vault's settings like the language reminder. While it is off the hook lets every call through; switch it on when you want the question back. A vault updated to this version starts with the guard off, so turn the switch on to keep the old behaviour. The `task-start` rule stands either way: never create a worktree on your own for a task that did not ask for one. The `workhub` plugin is 0.65.0.
