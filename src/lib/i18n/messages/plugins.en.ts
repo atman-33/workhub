@@ -87,4 +87,20 @@ export const pluginsEn = {
   "plugins.details.tabHooks": "Hooks",
   "plugins.details.noContents":
     "This plugin ships no skills, agents, commands or hooks — whatever it contributes is not something that can be listed here.",
+
+  "plugins.antigravity.sectionTitle": "Antigravity",
+  "plugins.antigravity.summary":
+    "Antigravity MCP App sidebar & auxiliary pane for a workhub vault: view tasks by status, filter by project, change status, and open notes.",
+  "plugins.antigravity.notDeployed": "not deployed",
+  "plugins.antigravity.status.notDeployed": "Not deployed",
+  "plugins.antigravity.status.missingDeps": "Missing dependencies",
+  "plugins.antigravity.status.outdated": "Update available",
+  "plugins.antigravity.status.ok": "Up to date",
+  "plugins.antigravity.deploy": "Deploy",
+  "plugins.antigravity.update": "Update",
+  "plugins.antigravity.redeploy": "Redeploy",
+  "plugins.antigravity.sourceMissingHint":
+    "Clone the workhub marketplace first (`claude plugin marketplace add atman-33/workhub`).",
+  "plugins.antigravity.deployHint":
+    "Install runtime dependencies and copy the plugin to ~/.gemini/config/plugins/.",
 } as const;

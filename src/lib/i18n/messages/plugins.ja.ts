@@ -89,4 +89,20 @@ export const pluginsJa: Partial<Record<MessageKey, string>> = {
   "plugins.details.tabHooks": "フック",
   "plugins.details.noContents":
     "このプラグインはスキル・エージェント・コマンド・フックのいずれも含んでいません — 提供している内容はここには一覧できません。",
+
+  "plugins.antigravity.sectionTitle": "Antigravity",
+  "plugins.antigravity.summary":
+    "Antigravity 用の MCP App サイドバー／補助ペイン。ステータス別のタスク一覧、プロジェクトフィルタ、ステータス変更、ノートを開く操作を提供します。",
+  "plugins.antigravity.notDeployed": "未配置",
+  "plugins.antigravity.status.notDeployed": "未配置",
+  "plugins.antigravity.status.missingDeps": "依存関係が不足",
+  "plugins.antigravity.status.outdated": "更新あり",
+  "plugins.antigravity.status.ok": "最新",
+  "plugins.antigravity.deploy": "配置",
+  "plugins.antigravity.update": "更新",
+  "plugins.antigravity.redeploy": "再配置",
+  "plugins.antigravity.sourceMissingHint":
+    "先に workhub マーケットプレイスをクローンしてください（`claude plugin marketplace add atman-33/workhub`）。",
+  "plugins.antigravity.deployHint":
+    "実行時依存パッケージをインストールし、~/.gemini/config/plugins/ へ実体コピーします。",
 };

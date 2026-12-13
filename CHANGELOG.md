@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.185.0 (2026-12-13)
+
+- **Deploy `workhub-antigravity-mods` from the Plugins tab and `vault-setup`** (T-1721). `plugins/workhub-antigravity-mods/deploy.mjs` now installs runtime dependencies (`npm ci --omit=dev`) automatically when missing and copies the plugin into `~/.gemini/config/plugins/workhub-antigravity-mods`. The **Plugins** tab shows an **Antigravity** card with deployment status and a **Deploy / Update** button, and the `vault-setup` skill includes the deployment step for Antigravity users. The `workhub` plugin is 0.67.0 and `workhub-antigravity-mods` is 0.1.1.
+
 ## 0.184.0 (2026-12-13)
 
 - **OpenCode now runs the Claude plugins instead of a second copy of them** (T-1694). The vault's OpenCode plugins run the `workhub` and `engineering` hook scripts as they are and register plugin skills straight from where Claude Code installed them, so the two harnesses can no longer drift apart. Which of `workhub`, `engineering`, `obsidian`, `persona` and `memory` are on follows Claude Code's `enabledPlugins`. OpenCode now also asks before a full-file write over a hand-written vault note, and before a worktree when the guard is on. Commands, agents and tools are copied when OpenCode starts, so `/sync-claude-skills`, `/sync-claude-user-plugins`, `/check-claude-plugin-sync` and the drift reminder are gone. **To finish updating a vault**, apply the template update, remove the files it lists as no longer shipped, and delete old skill copies under `.opencode/skills/` and `~/.config/opencode/skills/`. OpenCode now needs the plugins installed in Claude Code. Extended rules in subfolders of `.claude/rules-ex/` now load in Claude Code too. The `workhub` plugin is 0.66.1.

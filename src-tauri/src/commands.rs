@@ -2179,6 +2179,16 @@ pub async fn plugins_install_plugin(
     .await
 }
 
+/// Deploys `workhub-antigravity-mods` into `~/.gemini/config/plugins/`.
+#[tauri::command]
+pub async fn deploy_antigravity_mods() -> Result<crate::plugins::PluginCommandResult, String> {
+    blocking_named(
+        "deploy antigravity mods",
+        crate::plugins::deploy_antigravity_mods,
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
