@@ -1,0 +1,32 @@
+# workhub-antigravity-mods
+
+Antigravity MCP App plugin for a [workhub](https://github.com/atman-33/workhub) vault.
+Brings the `workhub-claude-mods` task board experience to Antigravity's **auxiliary pane (`aux_pane`)** and **left sidebar (`global`)** using the official `@modelcontextprotocol/ext-apps` SDK.
+
+## Features
+
+- **Task Board (`aux_pane` + `global`)**: Lists `Doing`, `Review`, `ToDo`, optional `Inbox`, and today's `Done` tasks sorted by `order` then `id`.
+- **Project Filter & Search**: Persists the active project filter and Inbox toggle in `${PLUGIN_DATA}/prefs.json`.
+- **Blocked & Dependency Badges**: Shows `blocked` days/note and unresolved `depends_on` (`waitingOn`) predecessors.
+- **Status Updates**: Delegates status changes, block/unblock, and archive to the installed `workhub` plugin's `task-cli.mjs`.
+- **Note Opening**: Click a task ID or backlog icon (`▤`) to open the file in Antigravity's side pane (`toggle-aux-pane`), or `Obs` to open in Obsidian.
+- **Chat Integration (`aux_pane`)**:
+  - `▶` sends a message to start the task in the active conversation (`app.sendMessage`).
+  - `📎` attaches the task summary to the user's next message (`app.updateModelContext`).
+
+## Setup & Build
+
+```bash
+cd plugins/workhub-antigravity-mods
+npm install
+npm run build
+node deploy.mjs
+```
+
+`deploy.mjs` links (or copies) this plugin directory to `~/.gemini/config/plugins/workhub-antigravity-mods` so Antigravity discovers it automatically.
+
+## Test
+
+```bash
+npm test
+```
