@@ -53,26 +53,6 @@ body,
   flex-shrink: 0;
 }
 
-.ctx-track {
-  width: 44px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(128, 128, 128, 0.28);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.ctx-fill {
-  height: 100%;
-  border-radius: 999px;
-}
-
-.ctx-pct {
-  font-weight: 600;
-  color: var(--color-text-primary, #e4e4e7);
-}
-
-.ctx-tokens,
 .status-muted {
   color: var(--color-text-tertiary, #a1a1aa);
 }
@@ -128,7 +108,6 @@ body,
 }
 
 @media (max-width: 440px) {
-  .ctx-tokens,
   .status-parent {
     display: none;
   }

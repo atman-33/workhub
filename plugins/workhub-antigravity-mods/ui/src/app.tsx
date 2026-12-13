@@ -39,7 +39,6 @@ type SessionStatus = {
   parentDir: string;
   branch: string;
   files: ChangedFile[];
-  context: { tokens: number; limit: number; percent: number } | null;
 };
 
 type BoardPayload = {
@@ -216,12 +215,6 @@ const Icon = ({
       );
   }
 };
-
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
-  return String(n);
-}
 
 function daysSince(dateStr: string, todayStr: string): number | undefined {
   if (!dateStr || !todayStr) return undefined;
@@ -555,33 +548,11 @@ export const TaskBoardApp = () => {
   };
 
   const st = payload?.sessionStatus;
-  const ctx = st?.context;
-  const ctxColor =
-    !ctx ? "#8b8f98" : ctx.percent >= 80 ? "#ef4444" : ctx.percent >= 60 ? "#eab308" : "#22c55e";
 
   return (
     <div className="app-shell">
-      {st && (
+      {st && (st.folderName || st.branch || st.files.length > 0) && (
         <div className="status-bar">
-          {ctx && (
-            <Tooltip
-              label={`Estimated from latest transcript (~${ctx.tokens.toLocaleString()} / 1M tokens, reference only)`}
-            >
-              <span className="status-item">
-                <span className="ctx-track">
-                  <span
-                    className="ctx-fill"
-                    style={{ width: `${ctx.percent}%`, background: ctxColor }}
-                  />
-                </span>
-                <span className="ctx-pct">~{ctx.percent}%</span>
-                <span className="ctx-tokens">
-                  {formatTokens(ctx.tokens)} / {formatTokens(ctx.limit)}
-                </span>
-              </span>
-            </Tooltip>
-          )}
-
           {st.folderName && (
             <Tooltip label={`${st.parentDir ? `${st.parentDir}/` : ""}${st.folderName}`}>
               <span className="status-item">
