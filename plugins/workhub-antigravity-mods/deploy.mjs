@@ -15,11 +15,27 @@ if (fs.existsSync(target)) {
   if (stat.isSymbolicLink()) {
     fs.unlinkSync(target);
   } else {
-    console.error(`Target already exists and is not a symlink/junction: ${target}`);
-    process.exit(1);
+    fs.rmSync(target, { recursive: true, force: true });
   }
 }
 
-const linkType = process.platform === "win32" ? "junction" : "dir";
-fs.symlinkSync(__dirname, target, linkType);
-console.log(`Linked ${target} -> ${__dirname}`);
+fs.mkdirSync(target, { recursive: true });
+
+const copyTargets = [
+  "plugin.json",
+  "mcp_config.json",
+  "package.json",
+  "server",
+  path.join("ui", "dist"),
+  "node_modules",
+];
+
+for (const rel of copyTargets) {
+  const src = path.join(__dirname, rel);
+  if (!fs.existsSync(src)) continue;
+  const dest = path.join(target, rel);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.cpSync(src, dest, { recursive: true, dereference: true });
+}
+
+console.log(`Deployed to ${target}`);
