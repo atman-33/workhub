@@ -4,7 +4,6 @@ import {
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 
 type Task = {
   id: string;
@@ -37,7 +36,6 @@ type BoardPayload = {
   prefs: Prefs;
   error?: string;
   initialProject?: string;
-  initialQuery?: string;
 };
 
 const ALL = "__all__";
@@ -49,12 +47,133 @@ const SECTIONS = [
   { status: "review", label: "Review", color: "#a855f7" },
   { status: "todo", label: "ToDo", color: "#8b8f98" },
   { status: "inbox", label: "Inbox", color: "#a1a1aa" },
-  { status: "done", label: "Done (Today)", color: "#22c55e" },
+  { status: "done", label: "Done", color: "#22c55e" },
 ] as const;
 
-const ToggleAuxPaneResponseSchema = z
-  .object({ isError: z.boolean().optional() })
-  .passthrough();
+type IconName =
+  | "doing"
+  | "review"
+  | "todo"
+  | "done"
+  | "inbox"
+  | "backlog"
+  | "ban"
+  | "hourglass"
+  | "chevronDown"
+  | "more"
+  | "paperclip"
+  | "refresh";
+
+const Icon = ({
+  name,
+  size = 15,
+  color = "currentColor",
+}: {
+  name: IconName;
+  size?: number;
+  color?: string;
+}) => {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: color,
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+
+  switch (name) {
+    case "doing":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3a9 9 0 0 1 0 18z" fill={color} />
+        </svg>
+      );
+    case "review":
+      return (
+        <svg {...common}>
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      );
+    case "todo":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+      );
+    case "done":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12 3 3 5-6" />
+        </svg>
+      );
+    case "inbox":
+      return (
+        <svg {...common}>
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+          <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </svg>
+      );
+    case "backlog":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M7 9h10" />
+          <path d="M7 13h10" />
+          <path d="M7 17h6" />
+        </svg>
+      );
+    case "ban":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="m4.9 4.9 14.2 14.2" />
+        </svg>
+      );
+    case "hourglass":
+      return (
+        <svg {...common}>
+          <path d="M5 22h14" />
+          <path d="M5 2h14" />
+          <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" />
+          <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
+        </svg>
+      );
+    case "chevronDown":
+      return (
+        <svg {...common}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
+    case "more":
+      return (
+        <svg {...common}>
+          <circle cx="6" cy="12" r="1" fill={color} />
+          <circle cx="12" cy="12" r="1" fill={color} />
+          <circle cx="18" cy="12" r="1" fill={color} />
+        </svg>
+      );
+    case "paperclip":
+      return (
+        <svg {...common}>
+          <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+        </svg>
+      );
+    case "refresh":
+      return (
+        <svg {...common}>
+          <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+          <path d="M21 3v6h-6" />
+        </svg>
+      );
+  }
+};
 
 function daysSince(dateStr: string, todayStr: string): number | undefined {
   if (!dateStr || !todayStr) return undefined;
@@ -64,28 +183,55 @@ function daysSince(dateStr: string, todayStr: string): number | undefined {
   return Math.max(0, Math.floor((b - a) / 86400000));
 }
 
-function toFileUri(filePath: string): string {
-  const normalized = filePath.replace(/\\/g, "/");
-  return /^[A-Za-z]:/.test(normalized) ? `file:///${normalized}` : `file://${normalized}`;
-}
-
 export const TaskBoardApp = () => {
   const appRef = useRef<App | null>(null);
   const [payload, setPayload] = useState<BoardPayload | null>(null);
   const [projectFilter, setProjectFilter] = useState<string>(ALL);
   const [showInbox, setShowInbox] = useState<boolean>(false);
-  const [query, setQuery] = useState<string>("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string>("");
-  const [canMessage, setCanMessage] = useState<boolean>(false);
+  const [toast, setToast] = useState<string>("");
   const [canUpdateContext, setCanUpdateContext] = useState<boolean>(false);
+
+  const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(false);
+  const [openRowMenu, setOpenRowMenu] = useState<{ id: string; openUp: boolean } | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!projectMenuOpen && !openRowMenu) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-menu-root]")) return;
+      setProjectMenuOpen(false);
+      setOpenRowMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setProjectMenuOpen(false);
+        setOpenRowMenu(null);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [projectMenuOpen, openRowMenu]);
 
   const applyPayload = useCallback((data: BoardPayload, isInitial = false) => {
     setPayload(data);
     if (isInitial) {
       setProjectFilter(data.initialProject || data.prefs?.projectFilter || ALL);
       setShowInbox(Boolean(data.prefs?.showInbox));
-      if (data.initialQuery) setQuery(data.initialQuery);
     }
   }, []);
 
@@ -98,9 +244,9 @@ export const TaskBoardApp = () => {
         applyPayload(res.structuredContent as BoardPayload, false);
       }
     } catch (err) {
-      setStatusMsg(`Refresh failed: ${String(err)}`);
+      showToast(`Refresh failed: ${String(err)}`);
     }
-  }, [applyPayload]);
+  }, [applyPayload, showToast]);
 
   useEffect(() => {
     const app = new App({ name: "Workhub Tasks", version: "0.1.0" }, {});
@@ -108,7 +254,6 @@ export const TaskBoardApp = () => {
 
     app.ontoolinput = ({ arguments: args }) => {
       if (typeof args?.project === "string") setProjectFilter(args.project);
-      if (typeof args?.query === "string") setQuery(args.query);
     };
 
     app.ontoolresult = (result) => {
@@ -132,12 +277,11 @@ export const TaskBoardApp = () => {
         if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
 
         const caps = app.getHostCapabilities();
-        setCanMessage(Boolean(caps?.message));
         setCanUpdateContext(Boolean(caps?.updateModelContext));
         void refresh();
       })
       .catch((err) => {
-        if (mounted) setStatusMsg(`Connect failed: ${String(err)}`);
+        if (mounted) showToast(`Connect failed: ${String(err)}`);
       });
 
     const timer = window.setInterval(() => {
@@ -148,7 +292,7 @@ export const TaskBoardApp = () => {
       mounted = false;
       window.clearInterval(timer);
     };
-  }, [applyPayload, refresh]);
+  }, [applyPayload, refresh, showToast]);
 
   const savePrefs = useCallback(async (nextFilter: string, nextInbox: boolean) => {
     const app = appRef.current;
@@ -165,6 +309,7 @@ export const TaskBoardApp = () => {
 
   const handleProjectChange = (value: string) => {
     setProjectFilter(value);
+    setProjectMenuOpen(false);
     void savePrefs(value, showInbox);
   };
 
@@ -172,24 +317,6 @@ export const TaskBoardApp = () => {
     const next = !showInbox;
     setShowInbox(next);
     void savePrefs(projectFilter, next);
-  };
-
-  const handleOpenFile = async (filePath: string) => {
-    const app = appRef.current;
-    if (!app) return;
-    try {
-      const res = await app.request(
-        {
-          method: "com.google.antigravity/toggle-aux-pane",
-          params: { tabType: "fileView", uri: toFileUri(filePath) },
-        } as unknown as Parameters<App["request"]>[0],
-        ToggleAuxPaneResponseSchema,
-      );
-      if (!res?.isError) return;
-    } catch {
-      // Fall back to Obsidian when host does not support toggle-aux-pane (e.g. global view).
-    }
-    await handleOpenObsidian(filePath);
   };
 
   const handleOpenObsidian = async (filePath: string) => {
@@ -201,16 +328,15 @@ export const TaskBoardApp = () => {
         arguments: { path: filePath },
       });
     } catch (err) {
-      setStatusMsg(`Obsidian failed: ${String(err)}`);
+      showToast(`Could not open Obsidian: ${String(err)}`);
     }
   };
 
   const handleAction = async (task: Task, action: string) => {
-    if (!action) return;
+    setOpenRowMenu(null);
     const app = appRef.current;
     if (!app) return;
     setBusyId(task.id);
-    setStatusMsg("");
     try {
       const res = await app.callServerTool({
         name: "app_update_task",
@@ -218,29 +344,15 @@ export const TaskBoardApp = () => {
       });
       if (res?.isError) {
         const txt = res.content?.find((c) => c.type === "text");
-        setStatusMsg(txt && "text" in txt ? txt.text : "Update failed");
+        showToast(txt && "text" in txt ? txt.text : "Update failed");
       } else if (res?.structuredContent) {
         applyPayload(res.structuredContent as BoardPayload, false);
-        setStatusMsg(`Updated ${task.id} → ${action}`);
+        showToast(`${task.id} → ${action}`);
       }
     } catch (err) {
-      setStatusMsg(String(err));
+      showToast(String(err));
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const handleStartInChat = async (task: Task) => {
-    const app = appRef.current;
-    if (!app || !canMessage) return;
-    try {
-      await app.sendMessage({
-        role: "user",
-        content: [{ type: "text", text: `Start task ${task.id} (${task.title}) using task-start.` }],
-      });
-      setStatusMsg(`Sent ${task.id} to chat`);
-    } catch (err) {
-      setStatusMsg(`Send failed: ${String(err)}`);
     }
   };
 
@@ -257,30 +369,46 @@ export const TaskBoardApp = () => {
           },
         ],
       });
-      setStatusMsg(`Attached ${task.id} to next message`);
+      showToast(`Attached ${task.id}`);
     } catch (err) {
-      setStatusMsg(`Attach failed: ${String(err)}`);
+      showToast(`Attach failed: ${String(err)}`);
     }
   };
 
+  const today = payload?.today ?? "";
+
+  const activeCountsByProject = useMemo(() => {
+    const counts = new Map<string, number>();
+    let total = 0;
+    let noProject = 0;
+    for (const t of payload?.tasks ?? []) {
+      const isVisible =
+        t.status === "doing" ||
+        t.status === "review" ||
+        t.status === "todo" ||
+        (t.status === "done" && t.completed === today);
+      if (!isVisible) continue;
+      total++;
+      if (!t.project) {
+        noProject++;
+      } else {
+        counts.set(t.project, (counts.get(t.project) ?? 0) + 1);
+      }
+    }
+    return { counts, total, noProject };
+  }, [payload?.tasks, today]);
+
   const filteredTasks = useMemo(() => {
-    const list = payload?.tasks ?? [];
-    const q = query.trim().toLowerCase();
-    return list.filter((t) => {
+    return (payload?.tasks ?? []).filter((t) => {
       if (projectFilter === NONE && t.project) return false;
       if (projectFilter !== ALL && projectFilter !== NONE && t.project !== projectFilter) {
         return false;
       }
-      if (q) {
-        const hay = `${t.id} ${t.title} ${t.project} ${t.backlog}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
-  }, [payload?.tasks, projectFilter, query]);
+  }, [payload?.tasks, projectFilter]);
 
   const grouped = useMemo(() => {
-    const today = payload?.today ?? "";
     const map = new Map<string, Task[]>();
     for (const s of SECTIONS) map.set(s.status, []);
     for (const t of filteredTasks) {
@@ -291,189 +419,303 @@ export const TaskBoardApp = () => {
       map.get(t.status)?.push(t);
     }
     return map;
-  }, [filteredTasks, payload?.today]);
+  }, [filteredTasks, today]);
 
+  const doneCount = grouped.get("done")?.length ?? 0;
+  const activeTotal =
+    (grouped.get("doing")?.length ?? 0) +
+    (grouped.get("review")?.length ?? 0) +
+    (grouped.get("todo")?.length ?? 0) +
+    doneCount;
   const inboxCount = grouped.get("inbox")?.length ?? 0;
+
+  const projectButtonLabel =
+    projectFilter === ALL
+      ? `All (${activeCountsByProject.total})`
+      : projectFilter === NONE
+        ? `No project (${activeCountsByProject.noProject})`
+        : `${projectFilter} (${activeCountsByProject.counts.get(projectFilter) ?? 0})`;
+
+  const toggleRowMenu = (taskId: string, buttonEl: HTMLButtonElement) => {
+    if (openRowMenu?.id === taskId) {
+      setOpenRowMenu(null);
+      return;
+    }
+    setProjectMenuOpen(false);
+    const rect = buttonEl.getBoundingClientRect();
+    const openUp = window.innerHeight - rect.bottom < 230;
+    setOpenRowMenu({ id: taskId, openUp });
+  };
 
   return (
     <div className="app-shell">
-      <div className="toolbar">
-        <select
-          aria-label="Project filter"
-          value={projectFilter}
-          onChange={(e) => handleProjectChange(e.target.value)}
-        >
-          <option value={ALL}>All projects</option>
-          <option value={NONE}>No project</option>
-          {(payload?.projects ?? []).map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+      <div className="header">
+        <div className="header-row header-row-between">
+          <div className="header-row">
+            <span className="project-label">Project</span>
+            <div className="menu-anchor" data-menu-root>
+              <button
+                type="button"
+                className="pill-btn"
+                onClick={() => {
+                  setOpenRowMenu(null);
+                  setProjectMenuOpen((v) => !v);
+                }}
+              >
+                <span>{projectButtonLabel}</span>
+                <Icon name="chevronDown" size={13} />
+              </button>
 
-        <input
-          type="search"
-          placeholder="Filter tasks..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+              {projectMenuOpen && (
+                <div className="menu-popover menu-popover-left">
+                  <button
+                    type="button"
+                    className={`menu-item ${projectFilter === ALL ? "menu-item-active" : ""}`}
+                    onClick={() => handleProjectChange(ALL)}
+                  >
+                    <span>All</span>
+                    <span>({activeCountsByProject.total})</span>
+                  </button>
+                  {activeCountsByProject.noProject > 0 && (
+                    <button
+                      type="button"
+                      className={`menu-item ${projectFilter === NONE ? "menu-item-active" : ""}`}
+                      onClick={() => handleProjectChange(NONE)}
+                    >
+                      <span>No project</span>
+                      <span>({activeCountsByProject.noProject})</span>
+                    </button>
+                  )}
+                  <div className="menu-divider" />
+                  {(payload?.projects ?? []).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`menu-item ${projectFilter === p ? "menu-item-active" : ""}`}
+                      onClick={() => handleProjectChange(p)}
+                    >
+                      <span>{p}</span>
+                      <span>({activeCountsByProject.counts.get(p) ?? 0})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
 
-        <button
-          type="button"
-          className="btn"
-          onClick={handleToggleInbox}
-          title="Toggle Inbox section"
-        >
-          {showInbox ? `▾ Inbox (${inboxCount})` : `▸ Inbox (${inboxCount})`}
-        </button>
+          <button type="button" className="icon-btn" onClick={() => void refresh()} title="Refresh">
+            <Icon name="refresh" size={14} />
+          </button>
+        </div>
 
-        <button type="button" className="btn" onClick={() => void refresh()} title="Refresh tasks">
-          ↻
-        </button>
+        <div className="header-row">
+          <span className="summary-text">
+            Done {doneCount} / {activeTotal}
+          </span>
+          <button type="button" className="inbox-toggle" onClick={handleToggleInbox}>
+            <span>{showInbox ? "▾" : "▸"}</span>
+            <span>Inbox ({inboxCount})</span>
+          </button>
+        </div>
       </div>
 
       {payload?.error && <div className="banner-error">{payload.error}</div>}
 
       <div className="board">
+        {activeTotal === 0 && !showInbox && !payload?.error && (
+          <div className="empty-board">No tasks in this view.</div>
+        )}
+
         {SECTIONS.map((sec) => {
           if (sec.status === "inbox" && !showInbox) return null;
           const items = grouped.get(sec.status) ?? [];
+          if (items.length === 0) return null;
+
           return (
             <section key={sec.status} className="section">
               <div className="section-header">
-                <span className="section-title">
-                  <span className="dot" style={{ background: sec.color }} />
+                <Icon name={sec.status} size={15} color={sec.color} />
+                <span>
                   {sec.label} ({items.length})
                 </span>
               </div>
-              {items.length === 0 ? (
-                <div className="empty-hint">No tasks</div>
-              ) : (
-                <div className="task-list">
-                  {items.map((t) => {
-                    const blockedDays = t.blocked
-                      ? daysSince(t.blockedSince, payload?.today ?? "")
-                      : undefined;
-                    const isWaiting = t.waitingOn.length > 0;
-                    const isBusy = busyId === t.id;
-                    return (
-                      <div key={t.id} className="task-row">
-                        <button
-                          type="button"
-                          className="task-id"
-                          onClick={() => void handleOpenFile(t.file)}
-                          title="Open task note"
-                        >
-                          {t.id}
-                        </button>
 
-                        <div className="task-main">
-                          <div className="task-title-line">
-                            <span className="task-title" title={t.title}>
-                              {t.title}
+              <div className="task-list">
+                {items.map((t) => {
+                  const isDone = t.status === "done";
+                  const blockedDays = t.blocked ? daysSince(t.blockedSince, today) : undefined;
+                  const isWaiting = t.waitingOn.length > 0;
+                  const isBusy = busyId === t.id;
+                  const isMenuOpen = openRowMenu?.id === t.id;
+
+                  const displayTitle =
+                    t.blocked && t.blockedNote ? `${t.title} — ${t.blockedNote}` : t.title;
+
+                  const titleClass = isDone
+                    ? "task-title task-title-done"
+                    : t.blocked
+                      ? "task-title task-title-blocked"
+                      : isWaiting
+                        ? "task-title task-title-waiting"
+                        : "task-title";
+
+                  return (
+                    <div key={t.id} className="task-row">
+                      <button
+                        type="button"
+                        className={`task-id ${isDone ? "task-id-done" : ""}`}
+                        onClick={() => void handleOpenObsidian(t.file)}
+                        title={`Open ${t.id} in Obsidian`}
+                      >
+                        {t.id}
+                      </button>
+
+                      <div className="task-title-wrap">
+                        {t.blocked && (
+                          <span className="inline-flag inline-flag-blocked">
+                            <Icon name="ban" size={13} color="currentColor" />
+                            {blockedDays !== undefined ? `${blockedDays}d` : ""}
+                          </span>
+                        )}
+                        {!t.blocked && isWaiting && (
+                          <span className="inline-flag inline-flag-waiting">
+                            <Icon name="hourglass" size={13} color="currentColor" />
+                            <span>
+                              {t.waitingOn[0]}
+                              {t.waitingOn.length > 1 ? `+${t.waitingOn.length - 1}` : ""}
                             </span>
-                          </div>
-                          <div className="task-meta">
-                            {t.project && <span className="badge badge-proj">{t.project}</span>}
-                            {t.blocked && (
-                              <span className="badge badge-blocked">
-                                blocked{blockedDays !== undefined ? ` ${blockedDays}d` : ""}
-                                {t.blockedNote ? `: ${t.blockedNote}` : ""}
-                              </span>
-                            )}
-                            {isWaiting && (
-                              <span className="badge badge-wait">
-                                wait: {t.waitingOn[0]}
-                                {t.waitingOn.length > 1 ? `+${t.waitingOn.length - 1}` : ""}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                          </span>
+                        )}
+                        <span className={titleClass} title={displayTitle}>
+                          {displayTitle}
+                        </span>
+                      </div>
 
-                        <div className="task-actions">
-                          {t.backlogFile && (
-                            <button
-                              type="button"
-                              className="btn btn-icon"
-                              onClick={() => void handleOpenFile(t.backlogFile!)}
-                              title={`Open backlog ${t.backlog}`}
-                            >
-                              ▤
-                            </button>
-                          )}
+                      <div className="task-actions">
+                        {t.backlogFile && (
                           <button
                             type="button"
-                            className="btn btn-icon"
-                            onClick={() => void handleOpenObsidian(t.file)}
-                            title="Open in Obsidian"
+                            className="icon-btn"
+                            onClick={() => void handleOpenObsidian(t.backlogFile!)}
+                            title={`Open backlog ${t.backlog} in Obsidian`}
                           >
-                            Obs
+                            <Icon name="backlog" size={14} />
                           </button>
-                          {canMessage && t.status !== "done" && (
-                            <button
-                              type="button"
-                              className="btn btn-icon"
-                              onClick={() => void handleStartInChat(t)}
-                              title="Start task in chat"
-                            >
-                              ▶
-                            </button>
-                          )}
-                          {canUpdateContext && (
-                            <button
-                              type="button"
-                              className="btn btn-icon"
-                              onClick={() => void handleAttachContext(t)}
-                              title="Attach task to next message"
-                            >
-                              📎
-                            </button>
-                          )}
-                          <select
-                            aria-label={`Change status for ${t.id}`}
-                            className="status-select"
-                            value=""
-                            disabled={isBusy}
-                            onChange={(e) => {
-                              const act = e.target.value;
-                              e.target.value = "";
-                              void handleAction(t, act);
-                            }}
+                        )}
+                        {canUpdateContext && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => void handleAttachContext(t)}
+                            title="Attach task to next message"
                           >
-                            <option value="" disabled>
-                              {isBusy ? "..." : "⋯"}
-                            </option>
-                            {t.status !== "doing" && !isWaiting && (
-                              <option value="doing">Doing</option>
-                            )}
-                            {t.status !== "review" && <option value="review">Review</option>}
-                            {t.status !== "todo" && <option value="todo">ToDo</option>}
-                            {t.status !== "done" && <option value="done">Done</option>}
-                            {t.status !== "inbox" && <option value="inbox">Inbox</option>}
-                            {t.status !== "inbox" &&
-                              (t.blocked ? (
-                                <option value="unblock">Clear blocked</option>
-                              ) : (
-                                <option value="block">Mark blocked</option>
-                              ))}
-                            <option value="archive">Archive</option>
-                          </select>
+                            <Icon name="paperclip" size={14} />
+                          </button>
+                        )}
+
+                        <div className="menu-anchor" data-menu-root>
+                          <button
+                            type="button"
+                            className="pill-btn pill-btn-sm"
+                            aria-label={`Actions for ${t.id}`}
+                            disabled={isBusy}
+                            onClick={(e) => toggleRowMenu(t.id, e.currentTarget)}
+                          >
+                            <Icon name="more" size={14} />
+                            <Icon name="chevronDown" size={12} />
+                          </button>
+
+                          {isMenuOpen && (
+                            <div
+                              className={`menu-popover ${
+                                openRowMenu.openUp ? "menu-popover-up" : ""
+                              }`}
+                            >
+                              {t.status !== "doing" && !isWaiting && (
+                                <button
+                                  type="button"
+                                  className="menu-item"
+                                  onClick={() => void handleAction(t, "doing")}
+                                >
+                                  Doing
+                                </button>
+                              )}
+                              {t.status !== "review" && (
+                                <button
+                                  type="button"
+                                  className="menu-item"
+                                  onClick={() => void handleAction(t, "review")}
+                                >
+                                  Review
+                                </button>
+                              )}
+                              {t.status !== "todo" && (
+                                <button
+                                  type="button"
+                                  className="menu-item"
+                                  onClick={() => void handleAction(t, "todo")}
+                                >
+                                  ToDo
+                                </button>
+                              )}
+                              {t.status !== "done" && (
+                                <button
+                                  type="button"
+                                  className="menu-item"
+                                  onClick={() => void handleAction(t, "done")}
+                                >
+                                  Done
+                                </button>
+                              )}
+                              {t.status !== "inbox" && (
+                                <button
+                                  type="button"
+                                  className="menu-item"
+                                  onClick={() => void handleAction(t, "inbox")}
+                                >
+                                  Inbox
+                                </button>
+                              )}
+                              <div className="menu-divider" />
+                              {t.status !== "inbox" &&
+                                (t.blocked ? (
+                                  <button
+                                    type="button"
+                                    className="menu-item"
+                                    onClick={() => void handleAction(t, "unblock")}
+                                  >
+                                    Clear blocked
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="menu-item"
+                                    onClick={() => void handleAction(t, "block")}
+                                  >
+                                    Mark blocked
+                                  </button>
+                                ))}
+                              <button
+                                type="button"
+                                className="menu-item menu-item-danger"
+                                onClick={() => void handleAction(t, "archive")}
+                              >
+                                Archive
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </div>
+                  );
+                })}
+              </div>
             </section>
           );
         })}
       </div>
 
-      <div className="footer-bar">
-        <span>{statusMsg || (payload?.vault ? `Vault: ${payload.vault}` : "Loading...")}</span>
-        <span>Auto-refresh 15s</span>
-      </div>
+      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 };
