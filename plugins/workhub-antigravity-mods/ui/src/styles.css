@@ -333,3 +333,42 @@ body,
   color: var(--color-text-tertiary, #a1a1aa);
   font-size: 12.5px;
 }
+
+.tooltip-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tooltip-bubble {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  max-width: 280px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-primary, rgba(128, 128, 128, 0.3));
+  background: var(--color-background-secondary, #27272a);
+  color: var(--color-text-primary, #f4f4f5);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: break-word;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  z-index: 80;
+  pointer-events: none;
+  animation: tooltip-fade 120ms ease-out;
+}
+
+.tooltip-bubble-below {
+  transform: translateX(-50%);
+}
+
+@keyframes tooltip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

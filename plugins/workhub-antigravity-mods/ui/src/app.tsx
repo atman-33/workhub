@@ -3,7 +3,7 @@ import {
   applyDocumentTheme,
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Task = {
   id: string;
@@ -182,6 +182,60 @@ function daysSince(dateStr: string, todayStr: string): number | undefined {
   if (!Number.isFinite(a) || !Number.isFinite(b)) return undefined;
   return Math.max(0, Math.floor((b - a) / 86400000));
 }
+
+const Tooltip = ({ label, children }: { label: string; children: ReactNode }) => {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean } | null>(null);
+
+  const hide = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setPos(null);
+  }, []);
+
+  const show = useCallback(() => {
+    if (!label) return;
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      const el = ref.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const below = rect.top < 52;
+      const center = rect.left + rect.width / 2;
+      const clampedLeft = Math.min(Math.max(center, 110), window.innerWidth - 110);
+      const top = below ? rect.bottom + 6 : rect.top - 6;
+      setPos({ left: clampedLeft, top, below });
+    }, 240);
+  }, [label]);
+
+  useEffect(() => hide, [hide]);
+
+  return (
+    <span
+      ref={ref}
+      className="tooltip-trigger"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+      onClick={hide}
+    >
+      {children}
+      {pos && (
+        <span
+          className={`tooltip-bubble ${pos.below ? "tooltip-bubble-below" : ""}`}
+          style={{ left: pos.left, top: pos.top }}
+          role="tooltip"
+        >
+          {label}
+        </span>
+      )}
+    </span>
+  );
+};
 
 export const TaskBoardApp = () => {
   const appRef = useRef<App | null>(null);
@@ -386,7 +440,7 @@ export const TaskBoardApp = () => {
         t.status === "doing" ||
         t.status === "review" ||
         t.status === "todo" ||
-        (t.status === "done" && t.completed === today);
+        (t.status === "done" && t.completed.startsWith(today));
       if (!isVisible) continue;
       total++;
       if (!t.project) {
@@ -413,11 +467,12 @@ export const TaskBoardApp = () => {
     for (const s of SECTIONS) map.set(s.status, []);
     for (const t of filteredTasks) {
       if (t.status === "done") {
-        if (t.completed === today) map.get("done")?.push(t);
+        if (t.completed.startsWith(today)) map.get("done")?.push(t);
         continue;
       }
       map.get(t.status)?.push(t);
     }
+    map.get("done")?.sort((a, b) => a.id.localeCompare(b.id));
     return map;
   }, [filteredTasks, today]);
 
@@ -503,9 +558,16 @@ export const TaskBoardApp = () => {
             </div>
           </div>
 
-          <button type="button" className="icon-btn" onClick={() => void refresh()} title="Refresh">
-            <Icon name="refresh" size={14} />
-          </button>
+          <Tooltip label="Refresh tasks">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => void refresh()}
+              aria-label="Refresh tasks"
+            >
+              <Icon name="refresh" size={14} />
+            </button>
+          </Tooltip>
         </div>
 
         <div className="header-row">
@@ -543,17 +605,20 @@ export const TaskBoardApp = () => {
               <div className="task-list">
                 {items.map((t) => {
                   const isDone = t.status === "done";
-                  const blockedDays = t.blocked ? daysSince(t.blockedSince, today) : undefined;
-                  const isWaiting = t.waitingOn.length > 0;
+                  const showBlocked = t.blocked && !isDone;
+                  const blockedDays = showBlocked
+                    ? daysSince(t.blockedSince, today)
+                    : undefined;
+                  const isWaiting = !isDone && t.waitingOn.length > 0;
                   const isBusy = busyId === t.id;
                   const isMenuOpen = openRowMenu?.id === t.id;
 
                   const displayTitle =
-                    t.blocked && t.blockedNote ? `${t.title} — ${t.blockedNote}` : t.title;
+                    showBlocked && t.blockedNote ? `${t.title} — ${t.blockedNote}` : t.title;
 
                   const titleClass = isDone
                     ? "task-title task-title-done"
-                    : t.blocked
+                    : showBlocked
                       ? "task-title task-title-blocked"
                       : isWaiting
                         ? "task-title task-title-waiting"
@@ -561,23 +626,24 @@ export const TaskBoardApp = () => {
 
                   return (
                     <div key={t.id} className="task-row">
-                      <button
-                        type="button"
-                        className={`task-id ${isDone ? "task-id-done" : ""}`}
-                        onClick={() => void handleOpenObsidian(t.file)}
-                        title={`Open ${t.id} in Obsidian`}
-                      >
-                        {t.id}
-                      </button>
+                      <Tooltip label={`Open ${t.id} in Obsidian`}>
+                        <button
+                          type="button"
+                          className={`task-id ${isDone ? "task-id-done" : ""}`}
+                          onClick={() => void handleOpenObsidian(t.file)}
+                        >
+                          {t.id}
+                        </button>
+                      </Tooltip>
 
                       <div className="task-title-wrap">
-                        {t.blocked && (
+                        {showBlocked && (
                           <span className="inline-flag inline-flag-blocked">
                             <Icon name="ban" size={13} color="currentColor" />
                             {blockedDays !== undefined ? `${blockedDays}d` : ""}
                           </span>
                         )}
-                        {!t.blocked && isWaiting && (
+                        {!showBlocked && isWaiting && (
                           <span className="inline-flag inline-flag-waiting">
                             <Icon name="hourglass" size={13} color="currentColor" />
                             <span>
@@ -586,31 +652,35 @@ export const TaskBoardApp = () => {
                             </span>
                           </span>
                         )}
-                        <span className={titleClass} title={displayTitle}>
-                          {displayTitle}
-                        </span>
+                        <Tooltip label={displayTitle}>
+                          <span className={titleClass}>{displayTitle}</span>
+                        </Tooltip>
                       </div>
 
                       <div className="task-actions">
                         {t.backlogFile && (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => void handleOpenObsidian(t.backlogFile!)}
-                            title={`Open backlog ${t.backlog} in Obsidian`}
-                          >
-                            <Icon name="backlog" size={14} />
-                          </button>
+                          <Tooltip label={`Open backlog ${t.backlog} in Obsidian`}>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              onClick={() => void handleOpenObsidian(t.backlogFile!)}
+                              aria-label={`Open backlog ${t.backlog} in Obsidian`}
+                            >
+                              <Icon name="backlog" size={14} />
+                            </button>
+                          </Tooltip>
                         )}
                         {canUpdateContext && (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => void handleAttachContext(t)}
-                            title="Attach task to next message"
-                          >
-                            <Icon name="paperclip" size={14} />
-                          </button>
+                          <Tooltip label="Attach task to next message">
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              onClick={() => void handleAttachContext(t)}
+                              aria-label="Attach task to next message"
+                            >
+                              <Icon name="paperclip" size={14} />
+                            </button>
+                          </Tooltip>
                         )}
 
                         <div className="menu-anchor" data-menu-root>

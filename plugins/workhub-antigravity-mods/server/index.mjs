@@ -110,7 +110,7 @@ function summarizeTasks(payload) {
     else if (t.status === "review") counts.review++;
     else if (t.status === "todo") counts.todo++;
     else if (t.status === "inbox") counts.inbox++;
-    else if (t.status === "done" && t.completed === payload.today) counts.doneToday++;
+    else if (t.status === "done" && t.completed.startsWith(payload.today)) counts.doneToday++;
   }
   return (
     `Workhub Tasks (${payload.vault}): ` +
