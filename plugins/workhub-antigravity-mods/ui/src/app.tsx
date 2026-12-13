@@ -28,12 +28,27 @@ type Prefs = {
   showInbox: boolean;
 };
 
+type ChangedFile = {
+  relPath: string;
+  absPath: string;
+  status: string;
+};
+
+type SessionStatus = {
+  folderName: string;
+  parentDir: string;
+  branch: string;
+  files: ChangedFile[];
+  context: { tokens: number; limit: number; percent: number } | null;
+};
+
 type BoardPayload = {
   vault: string;
   today: string;
   tasks: Task[];
   projects: string[];
   prefs: Prefs;
+  sessionStatus?: SessionStatus;
   error?: string;
   initialProject?: string;
 };
@@ -62,7 +77,10 @@ type IconName =
   | "chevronDown"
   | "more"
   | "paperclip"
-  | "refresh";
+  | "refresh"
+  | "folder"
+  | "branch"
+  | "file";
 
 const Icon = ({
   name,
@@ -172,8 +190,38 @@ const Icon = ({
           <path d="M21 3v6h-6" />
         </svg>
       );
+    case "folder":
+      return (
+        <svg {...common}>
+          <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+        </svg>
+      );
+    case "branch":
+      return (
+        <svg {...common}>
+          <line x1="6" x2="6" y1="3" y2="15" />
+          <circle cx="18" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M18 9a9 9 0 0 1-9 9" />
+        </svg>
+      );
+    case "file":
+      return (
+        <svg {...common}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+          <path d="M8 13h8" />
+          <path d="M8 17h5" />
+        </svg>
+      );
   }
 };
+
+function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return String(n);
+}
 
 function daysSince(dateStr: string, todayStr: string): number | undefined {
   if (!dateStr || !todayStr) return undefined;
@@ -247,6 +295,7 @@ export const TaskBoardApp = () => {
   const [canUpdateContext, setCanUpdateContext] = useState<boolean>(false);
 
   const [projectMenuOpen, setProjectMenuOpen] = useState<boolean>(false);
+  const [filesMenuOpen, setFilesMenuOpen] = useState<boolean>(false);
   const [openRowMenu, setOpenRowMenu] = useState<{ id: string; openUp: boolean } | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -260,16 +309,18 @@ export const TaskBoardApp = () => {
   }, [toast]);
 
   useEffect(() => {
-    if (!projectMenuOpen && !openRowMenu) return;
+    if (!projectMenuOpen && !filesMenuOpen && !openRowMenu) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest("[data-menu-root]")) return;
       setProjectMenuOpen(false);
+      setFilesMenuOpen(false);
       setOpenRowMenu(null);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setProjectMenuOpen(false);
+        setFilesMenuOpen(false);
         setOpenRowMenu(null);
       }
     };
@@ -279,7 +330,7 @@ export const TaskBoardApp = () => {
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [projectMenuOpen, openRowMenu]);
+  }, [projectMenuOpen, filesMenuOpen, openRowMenu]);
 
   const applyPayload = useCallback((data: BoardPayload, isInitial = false) => {
     setPayload(data);
@@ -497,13 +548,98 @@ export const TaskBoardApp = () => {
       return;
     }
     setProjectMenuOpen(false);
+    setFilesMenuOpen(false);
     const rect = buttonEl.getBoundingClientRect();
     const openUp = window.innerHeight - rect.bottom < 230;
     setOpenRowMenu({ id: taskId, openUp });
   };
 
+  const st = payload?.sessionStatus;
+  const ctx = st?.context;
+  const ctxColor =
+    !ctx ? "#8b8f98" : ctx.percent >= 80 ? "#ef4444" : ctx.percent >= 60 ? "#eab308" : "#22c55e";
+
   return (
     <div className="app-shell">
+      {st && (
+        <div className="status-bar">
+          {ctx && (
+            <Tooltip
+              label={`Estimated from latest transcript (~${ctx.tokens.toLocaleString()} / 1M tokens, reference only)`}
+            >
+              <span className="status-item">
+                <span className="ctx-track">
+                  <span
+                    className="ctx-fill"
+                    style={{ width: `${ctx.percent}%`, background: ctxColor }}
+                  />
+                </span>
+                <span className="ctx-pct">~{ctx.percent}%</span>
+                <span className="ctx-tokens">
+                  {formatTokens(ctx.tokens)} / {formatTokens(ctx.limit)}
+                </span>
+              </span>
+            </Tooltip>
+          )}
+
+          {st.folderName && (
+            <Tooltip label={`${st.parentDir ? `${st.parentDir}/` : ""}${st.folderName}`}>
+              <span className="status-item">
+                <Icon name="folder" size={13} color="#a1a1aa" />
+                <span className="status-folder">{st.folderName}</span>
+                {st.parentDir && (
+                  <span className="status-muted status-parent">· {st.parentDir}</span>
+                )}
+              </span>
+            </Tooltip>
+          )}
+
+          {st.branch && (
+            <span className="status-item status-muted">
+              <Icon name="branch" size={13} color="#a1a1aa" />
+              <span>{st.branch}</span>
+            </span>
+          )}
+
+          {st.files.length > 0 && (
+            <div className="menu-anchor status-bar-right" data-menu-root>
+              <button
+                type="button"
+                className="files-btn"
+                onClick={() => {
+                  setProjectMenuOpen(false);
+                  setOpenRowMenu(null);
+                  setFilesMenuOpen((v) => !v);
+                }}
+              >
+                <Icon name="file" size={12} />
+                <span>Files ({st.files.length})</span>
+                <Icon name="chevronDown" size={11} />
+              </button>
+
+              {filesMenuOpen && (
+                <div className="menu-popover files-menu">
+                  {st.files.map((f) => (
+                    <button
+                      key={f.relPath}
+                      type="button"
+                      className="menu-item"
+                      onClick={() => {
+                        setFilesMenuOpen(false);
+                        void handleOpenObsidian(f.absPath);
+                      }}
+                    >
+                      <span className="file-path-label">{f.relPath}</span>
+                      <span className="file-status-tag">{f.status}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="header">
         <div className="header-row header-row-between">
           <div className="header-row">

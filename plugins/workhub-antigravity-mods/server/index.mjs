@@ -13,6 +13,7 @@ import {
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { findTaskCli, loadTasks, resolveVault } from "./tasks.mjs";
+import { getSessionStatus } from "./session-status.mjs";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -84,10 +85,11 @@ async function openInObsidian(filePath) {
   }
 }
 
-function buildPayload(extra = {}) {
+async function buildPayload(extra = {}) {
   const vault = resolveVault();
   const { tasks, today, error } = loadTasks(vault);
   const prefs = readPrefs();
+  const sessionStatus = await getSessionStatus(vault);
   const projects = Array.from(new Set(tasks.map((t) => t.project).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b),
   );
@@ -97,6 +99,7 @@ function buildPayload(extra = {}) {
     tasks,
     projects,
     prefs,
+    sessionStatus,
     error,
     ...extra,
   };
@@ -250,7 +253,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args = {} } = req.params;
 
   if (name === "open_workhub_tasks") {
-    const payload = buildPayload({
+    const payload = await buildPayload({
       initialProject: typeof args.project === "string" ? args.project : undefined,
       initialQuery: typeof args.query === "string" ? args.query : undefined,
     });
@@ -261,7 +264,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   }
 
   if (name === "app_get_tasks") {
-    const payload = buildPayload();
+    const payload = await buildPayload();
     return {
       content: [{ type: "text", text: summarizeTasks(payload) }],
       structuredContent: payload,
@@ -313,7 +316,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     }
     try {
       await execFileAsync(process.execPath, [cli, ...buildArgs(id, blockedNote), "--vault", vault]);
-      const payload = buildPayload();
+      const payload = await buildPayload();
       return {
         content: [{ type: "text", text: `Updated ${id} (${action}).` }],
         structuredContent: payload,

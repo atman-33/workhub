@@ -3,6 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import {
+  estimateTokensFromJsonl,
+  estimateTokensFromText,
+  parseGitPorcelainFiles,
+} from "./session-status.mjs";
 import { byOrder, loadTasks, parseTask } from "./tasks.mjs";
 
 test("parseTask parses frontmatter including inline and block depends_on", () => {
@@ -79,4 +84,26 @@ test("loadTasks computes waitingOn from unresolved predecessors", () => {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("estimateTokensFromText and JSONL calculate reference token counts", () => {
+  assert.equal(estimateTokensFromText("abcd"), 1);
+  assert.equal(estimateTokensFromText("あいう"), 2);
+  const jsonl = `${JSON.stringify({ content: "abcd" })}\n${JSON.stringify({ content: "あいう" })}\n`;
+  assert.equal(estimateTokensFromJsonl(jsonl), 3);
+});
+
+test("parseGitPorcelainFiles filters internal vault dirs and keeps user notes", () => {
+  const sample = [
+    " M tasks/T-1720.md",
+    "?? _ai/index/tasks.json",
+    " M projects/0010-workhub/README.md",
+    "R  knowledge/old.md -> knowledge/new.md",
+    "?? .agents/skills/foo.md",
+  ].join("\n");
+  const files = parseGitPorcelainFiles(sample, "C:/vault");
+  assert.deepEqual(
+    files.map((f) => f.relPath),
+    ["projects/0010-workhub/README.md", "knowledge/new.md"],
+  );
 });
