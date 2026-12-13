@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { t as i18nT, useT, type MessageKey } from "@/lib/i18n";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  compareVersions,
   pluginProblems,
   pluginsOfMarketplace,
   pluginSuggestions,
@@ -17,7 +18,12 @@ import {
   type PluginView,
 } from "@/lib/plugins";
 import { cn } from "@/lib/utils";
-import type { MarketplaceInfo, PluginCommandResult, PluginsState } from "@/types";
+import type {
+  AntigravityModsState,
+  MarketplaceInfo,
+  PluginCommandResult,
+  PluginsState,
+} from "@/types";
 
 /**
  * Plugins tab — is this machine's workhub harness complete and current?
@@ -536,6 +542,19 @@ export function PluginsView({ active, vaultPath }: { active: boolean; vaultPath:
             )}
 
             <div className="space-y-2">{owned.map(card)}</div>
+
+            {state?.antigravity_mods && (
+              <div className="space-y-2 pt-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  {t("plugins.antigravity.sectionTitle")}
+                </h3>
+                <AntigravityModsCard
+                  mods={state.antigravity_mods}
+                  busy={busy}
+                  onDeploy={() => void run(() => api.deployAntigravityMods())}
+                />
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="others" className="space-y-6 pt-4">
@@ -592,6 +611,90 @@ export function PluginsView({ active, vaultPath }: { active: boolean; vaultPath:
         vaultPath={vaultPath}
         onClose={() => setDetails(null)}
       />
+    </div>
+  );
+}
+
+function AntigravityModsCard({
+  mods,
+  busy,
+  onDeploy,
+}: {
+  mods: AntigravityModsState;
+  busy: boolean;
+  onDeploy: () => void;
+}) {
+  const t = useT();
+  const outdated =
+    mods.installed &&
+    Boolean(mods.latest_version) &&
+    compareVersions(mods.installed_version, mods.latest_version) < 0;
+  const statusKey: MessageKey = !mods.installed
+    ? "plugins.antigravity.status.notDeployed"
+    : !mods.has_deps
+      ? "plugins.antigravity.status.missingDeps"
+      : outdated
+        ? "plugins.antigravity.status.outdated"
+        : "plugins.antigravity.status.ok";
+  const statusClass = !mods.installed
+    ? "text-muted-foreground"
+    : !mods.has_deps || outdated
+      ? "border-amber-500/50 bg-amber-500/10 text-amber-600"
+      : "border-emerald-500/40 text-emerald-600";
+  const actionLabelKey: MessageKey =
+    !mods.installed || !mods.has_deps
+      ? "plugins.antigravity.deploy"
+      : outdated
+        ? "plugins.antigravity.update"
+        : "plugins.antigravity.redeploy";
+
+  return (
+    <div className="flex items-start gap-3 rounded border p-3 text-left">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-medium">workhub-antigravity-mods</span>
+          <Badge className="text-muted-foreground">{t("plugins.tier.optional")}</Badge>
+          <Badge className="text-muted-foreground">Antigravity</Badge>
+          <Badge className={statusClass}>{t(statusKey)}</Badge>
+        </div>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          {t("plugins.antigravity.summary")}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span>{mods.installed_version || t("plugins.antigravity.notDeployed")}</span>
+          {mods.latest_version && mods.latest_version !== mods.installed_version && (
+            <>
+              <ArrowRight className="size-3" />
+              <span className={cn(outdated && "font-medium text-amber-600")}>
+                {mods.latest_version}
+              </span>
+            </>
+          )}
+          {mods.deploy_path && (
+            <span className="truncate text-muted-foreground/70">· {mods.deploy_path}</span>
+          )}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Hint
+          label={
+            mods.source_found
+              ? t("plugins.antigravity.deployHint")
+              : t("plugins.antigravity.sourceMissingHint")
+          }
+          disabled={!mods.source_found || busy}
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7"
+            disabled={!mods.source_found || busy}
+            onClick={onDeploy}
+          >
+            {t(actionLabelKey)}
+          </Button>
+        </Hint>
+      </div>
     </div>
   );
 }

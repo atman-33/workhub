@@ -16,14 +16,15 @@ Brings the `workhub-claude-mods` task board experience to Antigravity's **auxili
 
 ## Setup & Build
 
+From the repository or a `workhub-marketplace` clone:
+
 ```bash
-cd plugins/workhub-antigravity-mods
-npm install
-npm run build
-node deploy.mjs
+node plugins/workhub-antigravity-mods/deploy.mjs
 ```
 
-`deploy.mjs` links (or copies) this plugin directory to `~/.gemini/config/plugins/workhub-antigravity-mods` so Antigravity discovers it automatically.
+`deploy.mjs` installs runtime dependencies (`npm ci --omit=dev` when `node_modules` is missing, or `npm run build` if `ui/dist/app.html` is absent) and copies the plugin files into `~/.gemini/config/plugins/workhub-antigravity-mods` (real files, not a symlink/junction) so Antigravity discovers it automatically. You can also deploy or update it from the workhub app's **Plugins** tab.
+
+Pass `--build` to force rebuilding the UI bundle, or `--with-deps` to force re-copying `node_modules`.
 
 ## Test
 

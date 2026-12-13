@@ -83,6 +83,18 @@ and `OPENCODE_GLOBAL_ROOT` before starting OpenCode.
   default. If the user wants that flow, run the `setup-herdr` skill from the
   `agent-ops` plugin; otherwise launches fall back to a plain terminal.
 - **Obsidian**: open the vault folder as an Obsidian vault.
+- **Antigravity (`workhub-antigravity-mods`)**: if `~/.gemini` exists (the user
+  uses Antigravity), deploy the optional MCP App task board plugin into
+  `~/.gemini/config/plugins/workhub-antigravity-mods` (or tell the user they
+  can click **Deploy** under **Antigravity** in the app's **Plugins** tab):
+
+  1. Locate the `workhub-marketplace` clone (`installLocation` for
+     `workhub-marketplace` in `~/.claude/plugins/known_marketplaces.json`,
+     typically `~/.claude/plugins/marketplaces/workhub-marketplace`).
+  2. Run `node "<clone>/plugins/workhub-antigravity-mods/deploy.mjs"`. The
+     script installs runtime dependencies (`--omit=dev`) when missing and
+     copies the plugin files (as real files, not a symlink/junction) into
+     `~/.gemini/config/plugins/workhub-antigravity-mods`.
 
 ## 7. Verify and report
 

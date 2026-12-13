@@ -1,6 +1,6 @@
 {
   "name": "workhub-antigravity-mods",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Antigravity MCP App sidebar & auxiliary pane for a workhub vault: view tasks by status, filter by project, change status, and open notes.",
   "author": {
     "name": "atman-33"

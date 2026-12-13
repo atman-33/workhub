@@ -1133,6 +1133,16 @@ export interface PluginRow {
   enabled_user: boolean;
 }
 
+export interface AntigravityModsState {
+  gemini_dir_found: boolean;
+  installed: boolean;
+  installed_version: string;
+  has_deps: boolean;
+  latest_version: string;
+  source_found: boolean;
+  deploy_path: string;
+}
+
 export interface PluginsState {
   /** The marketplace the tab is about — the one with the catalog. */
   marketplace: string;
@@ -1142,6 +1152,7 @@ export interface PluginsState {
   project_settings_path: string;
   user_settings_path: string;
   rows: PluginRow[];
+  antigravity_mods?: AntigravityModsState;
 }
 
 /** One `claude plugin …` run, shown verbatim so nothing is paraphrased away. */

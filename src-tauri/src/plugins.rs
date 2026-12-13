@@ -118,6 +118,23 @@ pub struct PluginRow {
     pub enabled_user: bool,
 }
 
+/// Status of the optional Antigravity MCP App plugin (`workhub-antigravity-mods`).
+///
+/// Unlike Claude Code plugins, Antigravity plugins live under
+/// `~/.gemini/config/plugins/<name>/` and carry a root `plugin.json` plus their
+/// own `node_modules`. They are never listed in `marketplace.json` or
+/// `enabledPlugins`.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct AntigravityModsState {
+    pub gemini_dir_found: bool,
+    pub installed: bool,
+    pub installed_version: String,
+    pub has_deps: bool,
+    pub latest_version: String,
+    pub source_found: bool,
+    pub deploy_path: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct PluginsState {
     /// The marketplace the tab is about — the one with the catalog.
@@ -128,6 +145,7 @@ pub struct PluginsState {
     pub project_settings_path: String,
     pub user_settings_path: String,
     pub rows: Vec<PluginRow>,
+    pub antigravity_mods: AntigravityModsState,
 }
 
 // ---------------------------------------------------------------- file shapes
@@ -553,6 +571,8 @@ pub fn read_state(vault_path: &str) -> PluginsState {
         });
     }
 
+    let antigravity_mods = read_antigravity_mods_state(&known);
+
     PluginsState {
         marketplace: MARKETPLACE.to_string(),
         marketplaces,
@@ -561,6 +581,62 @@ pub fn read_state(vault_path: &str) -> PluginsState {
             .unwrap_or_default(),
         user_settings_path: user_settings.to_string_lossy().into_owned(),
         rows,
+        antigravity_mods,
+    }
+}
+
+fn gemini_dir() -> PathBuf {
+    dirs::home_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".gemini")
+}
+
+fn antigravity_mods_deploy_dir() -> PathBuf {
+    gemini_dir()
+        .join("config")
+        .join("plugins")
+        .join("workhub-antigravity-mods")
+}
+
+fn antigravity_mods_source_dir(known: &BTreeMap<String, KnownMarketplace>) -> Option<PathBuf> {
+    let entry = known.get(MARKETPLACE)?;
+    if entry.install_location.is_empty() {
+        return None;
+    }
+    let dir = PathBuf::from(&entry.install_location)
+        .join("plugins")
+        .join("workhub-antigravity-mods");
+    dir.is_dir().then_some(dir)
+}
+
+fn read_antigravity_mods_state(known: &BTreeMap<String, KnownMarketplace>) -> AntigravityModsState {
+    let gemini = gemini_dir();
+    let deploy_dir = antigravity_mods_deploy_dir();
+    let installed_manifest = read_json::<PluginManifest>(&deploy_dir.join("plugin.json"));
+    let has_deps = deploy_dir
+        .join("node_modules")
+        .join("@modelcontextprotocol")
+        .join("sdk")
+        .is_dir();
+
+    let source_dir = antigravity_mods_source_dir(known);
+    let latest_version = source_dir
+        .as_deref()
+        .and_then(|d| read_json::<PluginManifest>(&d.join("plugin.json")))
+        .map(|m| m.version)
+        .unwrap_or_default();
+    let source_found = source_dir
+        .as_deref()
+        .is_some_and(|d| d.join("deploy.mjs").is_file());
+
+    AntigravityModsState {
+        gemini_dir_found: gemini.is_dir(),
+        installed: installed_manifest.is_some(),
+        installed_version: installed_manifest.map(|m| m.version).unwrap_or_default(),
+        has_deps,
+        latest_version,
+        source_found,
+        deploy_path: deploy_dir.to_string_lossy().into_owned(),
     }
 }
 
@@ -1058,6 +1134,48 @@ pub fn install_plugin(
     }
     let id = qualified(name, marketplace);
     run_claude(vault_path, &["install", &id, "--scope", scope, "--yes"])
+}
+
+/// Runs `plugins/workhub-antigravity-mods/deploy.mjs` from the local
+/// `workhub-marketplace` clone to install runtime dependencies and copy the
+/// plugin into `~/.gemini/config/plugins/workhub-antigravity-mods`.
+pub fn deploy_antigravity_mods() -> Result<PluginCommandResult, String> {
+    let known: BTreeMap<String, KnownMarketplace> =
+        read_json(&plugins_dir().join("known_marketplaces.json")).unwrap_or_default();
+    let source_dir = antigravity_mods_source_dir(&known).ok_or_else(|| {
+        format!(
+            "{MARKETPLACE} is not cloned yet. Add the marketplace first (`claude plugin marketplace add {MARKETPLACE_SOURCE}`)."
+        )
+    })?;
+    let script = source_dir.join("deploy.mjs");
+    if !script.is_file() {
+        return Err(format!(
+            "deploy.mjs not found at {}. Update {MARKETPLACE} first.",
+            script.display()
+        ));
+    }
+
+    let mut cmd = Command::new("node");
+    cmd.arg(&script).current_dir(&source_dir);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    let out = cmd
+        .output()
+        .map_err(|e| format!("failed to run `node deploy.mjs`: {e}. Is Node.js on PATH?"))?;
+    let mut output = String::from_utf8_lossy(&out.stdout).into_owned();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if !stderr.trim().is_empty() {
+        if !output.is_empty() && !output.ends_with('\n') {
+            output.push('\n');
+        }
+        output.push_str(&stderr);
+    }
+    Ok(PluginCommandResult {
+        command: format!("node {}", script.display()),
+        ok: out.status.success(),
+        output: output.trim_end().to_string(),
+    })
 }
 
 #[cfg(test)]

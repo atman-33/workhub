@@ -698,6 +698,9 @@ export const api = {
       marketplace,
       scope,
     }),
+  /** Deploys `workhub-antigravity-mods` into `~/.gemini/config/plugins/`. */
+  deployAntigravityMods: () =>
+    invoke<PluginCommandResult>("deploy_antigravity_mods"),
 };
 
 export function timeAgo(unixSecs: number): string {
