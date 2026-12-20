@@ -184,6 +184,7 @@ Settings, voice history, and downloaded voice models are stored under \`~/.workh
 - Type to filter, **↑ ↓** to move, **Enter** to paste, **Ctrl** + **1**..**9** to pick one straight away, **Esc** (or clicking away) to close.
 - The picked snippet is pasted into the app that had focus before the picker opened; the previous clipboard content is restored afterwards. If focus cannot be handed back, the text is left on the clipboard so you can paste it by hand.
 - Edit the list in the **Clips** tab: add, edit, drag to reorder, delete, then **Save**. A snippet with no label shows its first line.
+- If \`~/.workhub/clips.json\` was edited outside the app — by an AI agent, say — press the refresh button in the **Clips** tab to reload it; saving the list as shown would overwrite those edits. Reloading with unsaved edits asks for confirmation first, then discards them. Each row's copy button also puts a prompt asking an AI session to improve that snippet (identified by its ID, with the file path) on the clipboard.
 - The gesture can be switched to **double-tap Shift** or turned off in the **Clips** tab. Alt is not offered — screen annotation owns it.
 - Snippets are stored in \`~/.workhub/clips.json\`.
 - workhub has no tray icon: closing its main window quits the app entirely, and the gesture stops working until you relaunch it.`,
