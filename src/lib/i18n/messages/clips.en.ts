@@ -23,6 +23,12 @@ export const clipsEn = {
   "clips.item.labelPlaceholder": "Label (optional — the first line is used when empty)",
   "clips.item.textPlaceholder": "Text to paste",
   "clips.item.deleteAria": "Delete snippet",
+  "clips.item.copyImprovePrompt": "Copy improvement prompt",
+
+  "clips.reload.confirmTitle": "Discard unsaved changes?",
+  "clips.reload.confirmMessage":
+    "Reloading re-reads ~/.workhub/clips.json and discards your unsaved edits to the snippet list. Continue?",
+  "clips.reload.confirmAction": "Discard and reload",
 
   "clips.popup.title": "Clips",
   "clips.popup.hint": "↑↓ select · Enter paste · Ctrl+1-9 quick · Esc close",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.186.0 (2026-12-20)
+
+- **The Clips tab can reload `~/.workhub/clips.json`, and each snippet can copy an improvement prompt.** The tab loaded the list once at startup and stayed mounted while hidden, so edits made outside the app (by an AI agent, say) never showed up — and saving the stale list would have overwritten them. A refresh button in the toolbar now re-reads the file, asking first when there are unsaved edits to discard. Each snippet row also gains a copy button that puts a Japanese prompt on the clipboard asking the receiving AI session to identify the snippet by its ID, propose an improvement, and update the file once the owner approves.
+
 ## 0.185.0 (2026-12-13)
 
 - **Deploy `workhub-antigravity-mods` from the Plugins tab and `vault-setup`** (T-1721). `plugins/workhub-antigravity-mods/deploy.mjs` now installs runtime dependencies (`npm ci --omit=dev`) automatically when missing and copies the plugin into `~/.gemini/config/plugins/workhub-antigravity-mods`. The **Plugins** tab shows an **Antigravity** card with deployment status and a **Deploy / Update** button, and the `vault-setup` skill includes the deployment step for Antigravity users. The `workhub` plugin is 0.67.0 and `workhub-antigravity-mods` is 0.1.1.

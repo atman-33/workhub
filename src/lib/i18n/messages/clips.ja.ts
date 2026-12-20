@@ -25,6 +25,12 @@ export const clipsJa: Partial<Record<MessageKey, string>> = {
   "clips.item.labelPlaceholder": "ラベル(任意 — 空欄なら最初の行を使用)",
   "clips.item.textPlaceholder": "貼り付けるテキスト",
   "clips.item.deleteAria": "スニペットを削除",
+  "clips.item.copyImprovePrompt": "改善プロンプトをコピー",
+
+  "clips.reload.confirmTitle": "未保存の変更を破棄しますか？",
+  "clips.reload.confirmMessage":
+    "~/.workhub/clips.json を再読込みします。未保存の編集は破棄されます。続けますか？",
+  "clips.reload.confirmAction": "破棄して再読込み",
 
   "clips.popup.title": "クリップ",
   "clips.popup.hint": "↑↓ 選択 · Enter 貼り付け · Ctrl+1-9 クイック選択 · Esc 閉じる",

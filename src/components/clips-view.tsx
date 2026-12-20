@@ -22,8 +22,12 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ClipboardList, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, GripVertical, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { CopyPromptButton } from "@/components/copy-prompt-button";
+import { ConfirmDialog } from "@/components/graph/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -35,6 +39,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { buildClipImprovePrompt } from "@/lib/clip-improve-prompt";
 import { configStore, useConfig } from "@/lib/use-config";
 import { useT, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -108,6 +113,14 @@ function SortableClip({
           className="min-h-16 text-xs"
         />
       </div>
+      <CopyPromptButton
+        label={t("clips.item.copyImprovePrompt")}
+        size="icon-sm"
+        variant="ghost"
+        onCopy={async () => {
+          await writeText(buildClipImprovePrompt(clip));
+        }}
+      />
       <Button
         type="button"
         size="icon-sm"
@@ -128,17 +141,50 @@ export function ClipsView() {
   const [loading, setLoading] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [confirmReload, setConfirmReload] = useState(false);
   const [error, setError] = useState("");
   const sensors = useSensors(useSensor(PointerSensor));
 
+  const loadClips = useCallback(async () => {
+    const list = await api.clipsList();
+    setClips(list);
+    setDirty(false);
+  }, []);
+
   useEffect(() => {
     void (async () => {
-      const list = await api.clipsList();
-      setClips(list);
-      setDirty(false);
-      setLoading(false);
+      try {
+        await loadClips();
+      } finally {
+        setLoading(false);
+      }
     })();
-  }, []);
+  }, [loadClips]);
+
+  /** Re-read `clips.json` so edits made outside the app (an agent session,
+   * a text editor) show up without restarting. The tab stays mounted while
+   * hidden, so without this the list it holds goes stale — and saving it
+   * would overwrite those outside edits. */
+  const reload = useCallback(async () => {
+    setRefreshing(true);
+    setError("");
+    try {
+      await loadClips();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadClips]);
+
+  const handleRefresh = () => {
+    if (dirty) {
+      setConfirmReload(true);
+    } else {
+      void reload();
+    }
+  };
 
   const patch = useCallback((id: string, patch: Partial<Clip>) => {
     setClips((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -243,6 +289,17 @@ export function ClipsView() {
           <Plus className="size-3.5" />
           {t("clips.list.addSnippet")}
         </Button>
+        <Hint label={t("common.refresh")} disabled={loading || refreshing || saving}>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={loading || refreshing || saving}
+            onClick={handleRefresh}
+            aria-label={t("common.refresh")}
+          >
+            <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
+          </Button>
+        </Hint>
         <Button size="xs" disabled={!dirty || saving} onClick={() => void save()}>
           {saving ? t("clips.list.saving") : t("common.save")}
         </Button>
@@ -285,6 +342,19 @@ export function ClipsView() {
           </DndContext>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmReload}
+        title={t("clips.reload.confirmTitle")}
+        description={t("clips.reload.confirmMessage")}
+        confirmLabel={t("clips.reload.confirmAction")}
+        destructive
+        onConfirm={() => {
+          setConfirmReload(false);
+          void reload();
+        }}
+        onClose={() => setConfirmReload(false)}
+      />
     </div>
   );
 }
