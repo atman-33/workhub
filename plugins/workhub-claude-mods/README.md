@@ -28,7 +28,8 @@ A sidebar pane listing the vault's tasks:
   `Attached: T-XXXX` and the next message you send carries the task's id, title, status, project and note
   path as context Claude reads (the transcript shows only your own text). Attached once, then cleared.
   Picking more rows attaches more; a task already attached is not added twice, and a `/command` prompt
-  keeps the attachments for the next plain prompt. This is the Claude counterpart of the Antigravity
+  keeps the attachments for the next plain prompt. While something is attached, a
+  `📎 Attached` line sits right above the prompt box; pressing `T-XXXX ✕` there takes that task off. This is the Claude counterpart of the Antigravity
   pane's paperclip (`updateModelContext`);
 - Inbox is hidden by default; the `▸ Inbox (N)` toggle next to the Done count shows it, and the choice is remembered.
 
@@ -47,22 +48,14 @@ text size and would blank the pane, so it keeps the normal size). The task id st
 
 The pane refreshes every 15 seconds. Right-click menus and drag and drop are not offered: a mod's API has neither for a pane's rows.
 
-## Context gauge
+## Folder and branch
 
-A row above the prompt shows how full the context window is, as a bar, a
-percentage and the token counts. The figure is measured against the window
-compaction really happens at (`autoCompactWindow`, or
-`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) when that is smaller than the model's window,
-so 400k of a 1M model reads as 100%, not 40%. The bar's colour is the signal: green below
-60%, yellow from 60%, red from 80%. Until the first response of a session and
-right after a compaction it is an empty grey bar and a dash.
-
-On the same row come the session's folder with its parent, and the checked-out
-branch (a short commit id when HEAD is detached; no branch outside a git
-folder). The branch is read on every draw. When the row is too narrow it gives up
-the parent folder first, then the token counts, then the bar (the percentage
-stays); the folder name and the branch are kept. While the pane is closed the
-`Tasks` row sits on top, on a line of its own.
+A row above the prompt shows the session's folder with its parent, and the
+checked-out branch (a short commit id when HEAD is detached; no branch outside a
+git folder). The branch is read on every draw. When the row is too narrow it
+gives up the parent folder; the folder name and the branch are kept. While the
+pane is closed the `Tasks` row sits on top, on a line of its own. How full the
+context window is is not shown: Claude Code Desktop shows that itself.
 
 ## Files the session wrote
 

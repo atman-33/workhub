@@ -420,123 +420,6 @@ function marks(t: Task, today: string) {
   return list
 }
 
-// ---------------------------------------------------------------- context gauge
-const GAUGE_CELLS = 10
-// Checked top down: the first level the percentage reaches wins.
-const LEVELS = [
-  { from: 80, text: 'red', fill: '#ef4444' },
-  { from: 60, text: 'yellow', fill: '#eab308' },
-  { from: 0, text: 'green', fill: '#22c55e' },
-] as const
-
-type Context = { percent?: number; tokens?: number; window?: number }
-
-// The window compaction really happens at (autoCompactWindow, the env variable)
-// is smaller than the model's window, so the gauge measures against it. Only the
-// `summary` breakdown carries it (`rawMaxTokens`); it is estimated locally, so it
-// is read once a minute and not on every draw.
-const COMPACT_WINDOW_TTL_MS = 60_000
-let compactWindow: { value: number | undefined; at: number } | undefined
-
-async function readCompactWindow($: any): Promise<number | undefined> {
-  const now = Number(await $.clock.now())
-  if (compactWindow && now - compactWindow.at < COMPACT_WINDOW_TTL_MS) return compactWindow.value
-  let value: number | undefined
-  try {
-    const raw = (await $.session.usage({ breakdown: 'summary' })).context?.breakdown?.rawMaxTokens
-    if (typeof raw === 'number' && raw > 0) value = raw
-  } catch {
-    // an older engine or an unbound session: fall back to the model's window
-  }
-  compactWindow = { value, at: now }
-
-  return value
-}
-
-async function readContext($: any): Promise<Context> {
-  try {
-    const { window, tokens, percent } = (await $.session.usage()).context ?? {}
-    const compact = await readCompactWindow($)
-    if (!compact || window === undefined || compact >= window) return { window, tokens, percent }
-    // percent is the model-window figure; recompute it against the compaction window.
-    return {
-      window: compact,
-      tokens,
-      percent: tokens === undefined ? undefined : Math.round((tokens / compact) * 100),
-    }
-  } catch {
-    return {}
-  }
-}
-
-function tokenCount(n: number): string {
-  if (n >= 1_000_000) return `${Number((n / 1_000_000).toFixed(1))}M`
-  return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n)
-}
-
-const BAR_PX = 80
-
-function barSvg(percent: number, color: string): string {
-  const width = Math.min(100, Math.max(0, percent))
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_PX}" height="10" viewBox="0 0 ${BAR_PX} 10">` +
-    `<rect width="${BAR_PX}" height="10" rx="5" fill="${GRAY}" fill-opacity="0.3"/>` +
-    (width > 0
-      ? `<rect width="${Math.max(10, (width * BAR_PX) / 100)}" height="10" rx="5" fill="${color}"/>`
-      : '') +
-    '</svg>'
-  )
-}
-
-function barText(percent: number): string {
-  const filled = Math.min(GAUGE_CELLS, Math.max(0, Math.round(percent / (100 / GAUGE_CELLS))))
-  return '▰'.repeat(filled) + '▱'.repeat(GAUGE_CELLS - filled)
-}
-
-// "[bar] 32%  64k / 200k", the colour alone saying how full. There is no figure
-// before the first response of a session, or right after a compaction: an empty
-// bar and a dash.
-function gauge(
-  { Box, Text, Svg }: any,
-  { percent, tokens, window }: Context,
-  show: { bar: boolean; tokens: boolean } = { bar: true, tokens: true },
-) {
-  if (percent === undefined) {
-    return (
-      <Box alignItems="center">
-        {show.bar &&
-          (Svg ? (
-            <Svg source={barSvg(0, GRAY)} alt="Context unknown" width={BAR_PX} height={10} />
-          ) : (
-            <Text dimColor>{barText(0)}</Text>
-          ))}
-        <Text dimColor>{show.bar ? ' —' : 'Context —'}</Text>
-      </Box>
-    )
-  }
-  const level = LEVELS.find(l => percent >= l.from) ?? LEVELS[2]
-  return (
-    <Box alignItems="center">
-      {show.bar &&
-        (Svg ? (
-          <Svg source={barSvg(percent, level.fill)} alt="Context used" width={BAR_PX} height={10} />
-        ) : (
-          <Text color={level.text}>{barText(percent)}</Text>
-        ))}
-      <Text bold color={show.bar ? undefined : level.text}>
-        {show.bar ? ' ' : ''}
-        {percent}%
-      </Text>
-      {show.tokens && tokens !== undefined && window !== undefined && (
-        <Text dimColor>
-          {'  '}
-          {tokenCount(tokens)} / {tokenCount(window)}
-        </Text>
-      )}
-    </Box>
-  )
-}
-
 // ---------------------------------------------------------------- location
 type Location = { name: string; parent: string; branch?: string }
 
@@ -601,51 +484,39 @@ function locationRow({ Box, Text, Svg }: any, loc: Location | undefined, showPar
 }
 
 // ---------------------------------------------------------------- status row
-// The gauge, the folder and the branch share one row. When `columns` cannot hold
-// them all, the parent folder goes first, then the token counts, then the bar
-// (the percentage stays); the folder name and the branch are kept. Widths are
-// cell counts, the bar standing for ten.
-function fitRow(columns: number, ctx: Context, loc: Location | undefined, extra = 0) {
-  const BAR = 10
-  const pct = ctx.percent === undefined ? 2 : `${ctx.percent}%`.length + 1
-  const tok = ctx.tokens !== undefined && ctx.window !== undefined
-    ? 2 + `${tokenCount(ctx.tokens)} / ${tokenCount(ctx.window)}`.length
-    : 0
-  const folder = loc ? 3 + loc.name.length + 2 : 0
-  const parent = loc && loc.parent ? 3 + loc.parent.length : 0
-  const branch = loc && loc.branch ? 3 + 2 + loc.branch.length : 0
-  const show = { bar: true, tokens: true, parent: true }
-  const width = () =>
-    (show.bar ? BAR : 0) + pct + (show.tokens ? tok : 0) + folder + (show.parent ? parent : 0) + branch + extra
-  if (width() > columns) show.parent = false
-  if (width() > columns) show.tokens = false
-  if (width() > columns) show.bar = false
-  return show
+// The folder, the branch and the written files share one row. When `columns`
+// cannot hold them all, the parent folder goes; the folder name and the branch
+// are kept. Widths are cell counts.
+function fitsParent(columns: number, loc: Location | undefined, extra = 0) {
+  if (!loc) return true
+  const folder = 3 + loc.name.length + 2
+  const parent = loc.parent ? 3 + loc.parent.length : 0
+  const branch = loc.branch ? 3 + 2 + loc.branch.length : 0
+  return folder + parent + branch + extra <= columns
 }
 
+// Undefined when there is neither a folder nor a file to show.
 function statusRow(
   ui: any,
   columns: number,
-  ctx: Context,
   loc: Location | undefined,
   artifacts?: { paths: string[]; open: (path: string) => void },
 ) {
   const { Box, Select } = ui
   const list = Select && artifacts?.paths.length ? artifactOptions(artifacts.paths) : undefined
+  if (!loc && !list) return undefined
   // "Files (N)" and the arrow the dropdown draws, plus the gap before it.
   const extra = list ? 3 + 9 + String(artifacts!.paths.length).length : 0
-  const show = fitRow(columns, ctx, loc, extra)
-  const where = locationRow(ui, loc, show.parent)
+  const where = locationRow(ui, loc, fitsParent(columns, loc, extra))
   return (
     <Box alignItems="center" overflow="hidden">
-      <Box flexShrink={0}>{gauge(ui, ctx, show)}</Box>
       {where && (
-        <Box marginLeft={3} flexShrink={1} minWidth={0} overflow="hidden">
+        <Box flexShrink={1} minWidth={0} overflow="hidden">
           {where}
         </Box>
       )}
       {list && (
-        <Box marginLeft={3} flexShrink={0}>
+        <Box marginLeft={where ? 3 : 0} flexShrink={0}>
           <Select
             key="artifacts"
             options={[{ value: '', label: `Files (${artifacts!.paths.length})` }, ...list]}
@@ -810,7 +681,6 @@ export const register: Register = on => {
   }
 
   on('session.start', async ($, e, next) => {
-    compactWindow = undefined
     took(await ensureStarted($, boot, await findVault($), !isClosed, false))
 
     return next(e)
@@ -854,33 +724,55 @@ export const register: Register = on => {
     if (pending.length > 0 && !(e as any).command) {
       const text = attachedContext(pending)
       pending = []
+      $.ui.invalidate('ui.render')
       return next({ ...(e as any), context: [...(((e as any).context) ?? []), text] })
     }
 
     return next(e)
   })
 
-  // Redraw the gauge as soon as the context fill moves.
-  on('session.measure', ($, e, next) => {
-    if (vault) $.ui.invalidate('ui.render')
-
-    return next(e)
-  })
-
   // Quiet rows above the prompt: the way back to the pane while it is closed,
-  // and one row with the context gauge, the session's folder and its branch.
+  // and one row with the session's folder and its branch.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // The first draw can come before session.start has found the vault.
     vault = vault ?? (await findVault($))
     if (!vault || e.props.hasSurvey) return next(e)
     const ui = $.ui.resolve(e) as any
     const { Box, Text, Button, Svg } = ui
-    const context = await readContext($)
-    const status = statusRow(ui, e.props.bodyColumns, context, await readLocation($), {
+    const status = statusRow(ui, e.props.bodyColumns, await readLocation($), {
       paths: artifacts,
       open: path => void openInObsidian($, path),
     })
-    if (!isClosed) return status
+    // What the next prompt will carry, on the line nearest the prompt box. A
+    // press on a task takes it off again.
+    const attached = pending.length > 0 && (
+      <Box flexWrap="wrap" alignItems="center">
+        <Text dimColor>📎 Attached</Text>
+        {pending.map(p => (
+          <Box key={p.id} marginLeft={2}>
+            <Button
+              key={`detach-${p.id}`}
+              label={`${p.id} ✕`}
+              plain
+              onPress={() => {
+                pending = pending.filter(q => q.id !== p.id)
+                $.ui.invalidate('ui.render')
+              }}
+            />
+          </Box>
+        ))}
+      </Box>
+    )
+    if (!isClosed) {
+      if (!attached) return status ?? next(e)
+
+      return (
+        <Box flexDirection="column">
+          {status}
+          {attached}
+        </Box>
+      )
+    }
     const { tasks } = await load($, vault)
     // What is in flight, not what is finished: one icon and count per status.
     const live = SECTIONS.filter(s => s.status !== 'done' && s.status !== 'inbox')
@@ -913,6 +805,7 @@ export const register: Register = on => {
         ))}
       </Box>
       {status}
+      {attached}
       </Box>
     )
   })
