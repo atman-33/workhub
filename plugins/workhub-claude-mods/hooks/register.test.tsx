@@ -280,12 +280,13 @@ test('the 📎 button attaches a task to the next prompt only, once', async ($, 
   expect(seen[0].text).toBe('hello')
 
   // Consumed: the next prompt carries no attached context.
+  expect(await textsOf(ui)).not.toContain('Attached: T-0003')
   const second: any = await $.prompt.submit({ text: 'again' })
   expect(second.context).toBeUndefined()
   await ui.unmount()
 })
 
-// ---- context gauge
+// ---- the row above the prompt
 const BAND = {
   plugin: 'workhub-claude-mods',
   component: 'AbovePrompt',
@@ -313,7 +314,6 @@ const wrote = (tool: string, file_path: string, isError?: true) => ({
 const mountBand = async (
   $: any,
   on: any,
-  context: object,
   surface: 'terminal' | 'desktop',
   git: Git | 'none' = { branch: 'feature/x' },
   cwd = VAULT,
@@ -334,56 +334,9 @@ const mountBand = async (
   on('clock.every', () => ({ value: undefined }))
   on('session.messages', () => ({ value: transcript }))
   on('tool.call', () => ({ result: {} }))
-  // `rawMaxTokens` in the context stands for the compaction window: it comes
-  // back only when the call asks for a breakdown, as the engine does.
-  const { rawMaxTokens, ...figures } = context as { rawMaxTokens?: number }
-  on('session.usage', (_: any, e: any) => ({
-    value: {
-      context: e.breakdown && rawMaxTokens ? { ...figures, breakdown: { rawMaxTokens } } : figures,
-      rateLimits: [],
-      startedAt: 0,
-    },
-  }))
   await $.session.start({ cwd: VAULT, surface: 'terminal', isInteractive: true })
   return $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: columns }, surface })
 }
-
-const gaugeText = async ($: any, on: any, context: object) => {
-  const ui = await mountBand($, on, context, 'terminal')
-  const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
-  await ui.unmount()
-  return text
-}
-
-const FILL = { green: '#22c55e', yellow: '#eab308', red: '#ef4444' }
-
-for (const [percent, color] of [[59, 'green'], [60, 'yellow'], [79, 'yellow'], [80, 'red']] as const) {
-  test(`the gauge bar is ${color} at ${percent}%`, async ($, on) => {
-    const ui = await mountBand($, on, { percent, tokens: percent * 2000, window: 200000 }, 'desktop')
-    const bars = (await ui.findAll({ type: 'Svg' })).map((b: any) => String(b.props.source))
-    expect(bars.some((src: string) => src.includes(FILL[color]))).toBe(true)
-    await ui.unmount()
-  })
-}
-
-test('the gauge reads the percentage and the token counts, with no emoji', async ($, on) => {
-  const text = await gaugeText($, on, { percent: 64, tokens: 128000, window: 200000 })
-  expect(text).toContain('64%')
-  expect(text).toContain('128k / 200k')
-  expect(text).not.toMatch(/[🟢🟡🔴⚪]/u)
-})
-
-test('the gauge measures against the compaction window when it is smaller', async ($, on) => {
-  const text = await gaugeText($, on, { percent: 20, tokens: 200000, window: 1000000, rawMaxTokens: 400000 })
-  expect(text).toContain('50%')
-  expect(text).toContain('200k / 400k')
-})
-
-test('the gauge keeps the model window when compaction is not smaller', async ($, on) => {
-  const text = await gaugeText($, on, { percent: 64, tokens: 128000, window: 200000, rawMaxTokens: 200000 })
-  expect(text).toContain('64%')
-  expect(text).toContain('128k / 200k')
-})
 
 test('files the session wrote in the vault are listed, newest first, deliverables only', async ($, on) => {
   transcript = [
@@ -395,7 +348,7 @@ test('files the session wrote in the vault are listed, newest first, deliverable
     wrote('Write', '/vault/knowledge/note.md'),
     wrote('Edit', '/vault/projects/0010-workhub/backlog/B-066-x/report.md'),
   ]
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  const ui = await mountBand($, on, 'desktop')
   const select: any = await ui.find({ type: 'Select' })
   transcript = []
   expect(select.props.options.map((o: any) => o.label)).toEqual(['Files (2)', 'report.md', 'note.md'])
@@ -405,29 +358,22 @@ test('files the session wrote in the vault are listed, newest first, deliverable
 
 test('no files written, no dropdown', async ($, on) => {
   transcript = []
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  const ui = await mountBand($, on, 'desktop')
   expect(await ui.find({ type: 'Select' })).toBeUndefined()
   await ui.unmount()
 })
 
 test('a file written during the session joins the list', async ($, on) => {
   transcript = []
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop')
+  const ui = await mountBand($, on, 'desktop')
   await $.tool.call({ tool: 'Write', file_path: '/vault/knowledge/new.md', content: 'x' })
   const select: any = await ui.find({ type: 'Select' })
   expect(select.props.options.map((o: any) => o.label)).toEqual(['Files (1)', 'new.md'])
   await ui.unmount()
 })
 
-test('the gauge has no figure before the first response', async ($, on) => {
-  const text = await gaugeText($, on, { window: 200000 })
-  expect(text).toContain('—')
-  expect(text).not.toContain('⚪')
-})
-
-
 test('a row names the folder, its parent and the branch', async ($, on) => {
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'terminal', { branch: 'main' }, 'C:/repos/vault')
+  const ui = await mountBand($, on, 'terminal', { branch: 'main' }, 'C:/repos/vault')
   const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
   expect(text).toContain('vault')
   expect(text).toContain('C:' + String.fromCharCode(92) + 'repos')
@@ -436,23 +382,16 @@ test('a row names the folder, its parent and the branch', async ($, on) => {
 })
 
 test('a detached HEAD shows the short commit id', async ($, on) => {
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'terminal', { sha: 'abc1234' })
+  const ui = await mountBand($, on, 'terminal', { sha: 'abc1234' })
   expect((await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')).toContain('abc1234')
   await ui.unmount()
 })
 
 test('outside git the folder shows and the branch does not', async ($, on) => {
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'terminal', 'none')
+  const ui = await mountBand($, on, 'terminal', 'none')
   const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
   expect(text).toContain('vault')
   expect(text).not.toContain('⑂')
-  await ui.unmount()
-})
-
-test('the desktop gauge draws its bar as an image', async ($, on) => {
-  const ui = await mountBand($, on, { percent: 32, tokens: 64000, window: 200000 }, 'desktop')
-  const bar: any = await ui.find({ type: 'Svg' })
-  expect(bar.props.source).toContain('#22c55e')
   await ui.unmount()
 })
 
@@ -553,38 +492,22 @@ test('row text is one step smaller where the engine can draw it', async ($, on) 
 
 // ---- one row, and what it gives up when it is narrow
 const LONG = 'C:/some/very/long/path/here/vault'
-const rowParts = async ($: any, on: any, columns: number) => {
-  const ui = await mountBand($, on, { percent: 10, tokens: 1, window: 2 }, 'desktop', { branch: 'main' }, LONG, columns)
+const rowText = async ($: any, on: any, columns: number) => {
+  const ui = await mountBand($, on, 'desktop', { branch: 'main' }, LONG, columns)
   const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
-  const bar = (await ui.findAll({ type: 'Svg' })).some((b: any) => b.props.alt === 'Context used')
   await ui.unmount()
-  return { text, bar }
+  return text
 }
 
-test('a wide row holds the gauge, the folder with its parent and the branch', async ($, on) => {
-  const { text, bar } = await rowParts($, on, 200)
-  expect(bar).toBe(true)
-  for (const part of ['10%', '1 / 2', 'vault', 'some', 'main']) expect(text).toContain(part)
+test('a wide row holds the folder with its parent and the branch, and no context figure', async ($, on) => {
+  const text = await rowText($, on, 200)
+  for (const part of ['vault', 'some', 'main']) expect(text).toContain(part)
+  expect(text).not.toContain('%')
 })
 
-test('a row too narrow for the parent folder drops it first', async ($, on) => {
-  const { text, bar } = await rowParts($, on, 60)
-  expect(bar).toBe(true)
-  expect(text).toContain('1 / 2')
+test('a row too narrow for the parent folder drops it and keeps the name and branch', async ($, on) => {
+  const text = await rowText($, on, 30)
   expect(text).not.toContain('some')
-  expect(text).toContain('main')
-})
-
-test('a still narrower row drops the token counts, then the bar', async ($, on) => {
-  const noTokens = await rowParts($, on, 38)
-  expect(noTokens.text).not.toContain('1 / 2')
-  expect(noTokens.bar).toBe(true)
-})
-
-test('the narrowest row keeps the percentage, the folder name and the branch', async ($, on) => {
-  const { text, bar } = await rowParts($, on, 24)
-  expect(bar).toBe(false)
-  expect(text).toContain('10%')
   expect(text).toContain('vault')
   expect(text).toContain('main')
 })
@@ -705,10 +628,9 @@ test('the row above the prompt draws before session.start has run', async ($, on
   on('process.run', () => ({
     value: { exitCode: 0, stdout: 'main', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }))
-  on('session.usage', () => ({ value: { context: { percent: 10, window: 200000 }, rateLimits: [], startedAt: 0 } }))
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const text = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('')
-  expect(text).toContain('10%')
+  expect(text).toContain('vault')
   expect(text).toContain('main')
   await ui.unmount()
 })
@@ -756,4 +678,27 @@ test('open columns follow `order`; unordered tasks come last, by id', async ($, 
   // Review is drawn above ToDo; inside each, `order` decides.
   expect(ids).toEqual(['T-0006', 'T-0005', 'T-0003', 'T-0002', 'T-0001', 'T-0004'])
   await ui.unmount()
+})
+
+test('the row above the prompt lists attached tasks and takes one off', async ($, on) => {
+  stubActions(on, {}, [])
+  on('ui.toast', () => ({ value: undefined }))
+  const seen: any[] = []
+  on('prompt.submit', (_: any, e: any) => {
+    seen.push(e)
+    return { text: e.text, context: e.context }
+  })
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await textsOf(band)).not.toContain('Attached')
+
+  await pane.press({ key: 'T-0003-attach' })
+  expect(await textsOf(band)).toContain('📎 Attached')
+  await band.press({ key: 'detach-T-0003' })
+  expect(await textsOf(band)).not.toContain('Attached')
+
+  await $.prompt.submit({ text: 'hello' })
+  expect(seen[0].context).toBeUndefined()
+  await band.unmount()
+  await pane.unmount()
 })
