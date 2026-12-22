@@ -24,6 +24,12 @@ A sidebar pane listing the vault's tasks:
   `/workhub-tasks` does the same.
 
 - a `⋯` dropdown at the end of each row: Done / Doing / ToDo / Review / Inbox / Archive as the row's status allows (ToDo, Doing and Review can go to Done; Done goes back to Review, Doing or ToDo), plus Mark blocked / Clear blocked. One pick does it; the app moves a task back. The change is made by the `workhub` plugin's `task-cli` (the newest installed copy; Archive needs `workhub` 0.54.0 or later);
+- the `📎` button at the end of each row attaches the task to your next prompt: the pane shows
+  `Attached: T-XXXX` and the next message you send carries the task's id, title, status, project and note
+  path as context Claude reads (the transcript shows only your own text). Attached once, then cleared.
+  Picking more rows attaches more; a task already attached is not added twice, and a `/command` prompt
+  keeps the attachments for the next plain prompt. This is the Claude counterpart of the Antigravity
+  pane's paperclip (`updateModelContext`);
 - Inbox is hidden by default; the `▸ Inbox (N)` toggle next to the Done count shows it, and the choice is remembered.
 
 A row that is held says so on the same line, before its title: a red `ban` icon

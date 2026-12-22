@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { reopens } from './register'
+import { attachedContext, reopens, withAttached } from './register'
 
 const PANE = {
   plugin: 'workhub-claude-mods',
@@ -229,6 +229,59 @@ test('ToDo and Doing offer Done first, and Done can be taken back', async ($, on
   expect(await values('T-0005-move')).toEqual(['', 'review', 'doing', 'todo', 'archive'])
   delete actionFiles['T-0004 d.md']
   delete actionFiles['T-0005 e.md']
+  await ui.unmount()
+})
+
+// ---- attach a task to the next prompt
+test('attachedContext summarises each task, and withAttached keeps one entry per task', () => {
+  const t = { id: 'T-0003', title: 'to start', status: 'todo', project: '', file: '/vault/tasks/T-0003 to start.md' }
+  const one = withAttached([], t)
+  expect(withAttached(one, t)).toEqual(one)
+  expect(attachedContext(one)).toBe(
+    'Referenced task T-0003: to start\nStatus: todo\nProject: none\nFile: /vault/tasks/T-0003 to start.md',
+  )
+})
+
+test('the 📎 button attaches a task to the next prompt only, once', async ($, on) => {
+  const calls: string[][] = []
+  const toasts: string[] = []
+  stubActions(on, {}, calls)
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('session.messages', () => ({ value: [] }))
+  on('command.register', () => ({ value: undefined }))
+  on('clock.every', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({
+    value: [{ id: 'workhub-tasks', title: 'Tasks', isShown: true, isFocused: false, isPlaced: true }],
+  }))
+  on('ui.toast', (_: any, e: any) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  const seen: any[] = []
+  on('prompt.submit', (_: any, e: any) => {
+    seen.push(e)
+    return { text: e.text, context: e.context }
+  })
+  await $.session.start({ cwd: VAULT, surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+
+  await ui.press({ key: 'T-0003-attach' })
+  expect(await textsOf(ui)).toContain('Attached: T-0003')
+  expect(toasts).toContain('Attached T-0003')
+  // A second press does not attach the same task twice.
+  await ui.press({ key: 'T-0003-attach' })
+  expect((await textsOf(ui)).match(/Attached: T-0003/g)).toHaveLength(1)
+
+  const first: any = await $.prompt.submit({ text: 'hello' })
+  expect(first.context).toEqual([
+    'Referenced task T-0003: to start\nStatus: todo\nProject: none\nFile: /vault/tasks/T-0003 c.md',
+  ])
+  expect(seen[0].text).toBe('hello')
+
+  // Consumed: the next prompt carries no attached context.
+  const second: any = await $.prompt.submit({ text: 'again' })
+  expect(second.context).toBeUndefined()
   await ui.unmount()
 })
 
