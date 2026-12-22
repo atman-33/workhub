@@ -317,6 +317,28 @@ function movesFor(t: Task): Action[] {
   return keys.map(k => ACTIONS[k])
 }
 
+// ---------------------------------------------------------------- attach
+// Tasks the 📎 button picked. They ride the next prompt as hidden context
+// (`prompt.submit` adds them to `e.context`), the way the Antigravity pane's
+// `updateModelContext` attaches a task to the next message.
+type AttachedTask = Pick<Task, 'id' | 'title' | 'status' | 'project' | 'file'>
+
+// One entry per task, in the order picked.
+export function withAttached(list: AttachedTask[], t: AttachedTask): AttachedTask[] {
+  return list.some(p => p.id === t.id) ? list : [...list, t]
+}
+
+// The text the next prompt carries: the same summary the Antigravity pane
+// attaches, so Claude reads the id, title, status, project and note path.
+export function attachedContext(list: AttachedTask[]): string {
+  return list
+    .map(
+      t =>
+        `Referenced task ${t.id}: ${t.title}\nStatus: ${t.status}\nProject: ${t.project || 'none'}\nFile: ${t.file}`,
+    )
+    .join('\n\n')
+}
+
 async function runAction($: any, vault: string, id: string, action: Action): Promise<boolean> {
   const cli = await findCli($)
   if (!cli) {
@@ -760,6 +782,9 @@ export const register: Register = on => {
   // The files this session wrote in the vault, newest first.
   let artifacts: string[] = []
 
+  // Tasks picked with 📎 in the pane; the next prompt carries them as context.
+  let pending: AttachedTask[] = []
+
   // A written file joins the list once the call has gone through.
   on('tool.call', async ($, e: any, next) => {
     const ran = await next(e)
@@ -822,6 +847,14 @@ export const register: Register = on => {
       }
     } catch {
       // the pane is not worth holding a prompt back for
+    }
+    // Attached tasks ride this prompt as context Claude reads but the
+    // transcript does not show, exactly once. A command prompt keeps them
+    // for the next plain prompt.
+    if (pending.length > 0 && !(e as any).command) {
+      const text = attachedContext(pending)
+      pending = []
+      return next({ ...(e as any), context: [...(((e as any).context) ?? []), text] })
     }
 
     return next(e)
@@ -981,6 +1014,9 @@ export const register: Register = on => {
             </Box>
           )}
         </Box>
+        {pending.length > 0 && (
+          <Text dimColor>Attached: {pending.map(p => p.id).join(', ')}</Text>
+        )}
         {SECTIONS.map(s => {
           const list = rows[s.status]
           if (list.length === 0) return null
@@ -1046,6 +1082,23 @@ export const register: Register = on => {
                       />
                     </Box>
                   )}
+                  <Box flexShrink={0} marginLeft={1}>
+                    <Button
+                      key={`${t.id}-attach`}
+                      label="📎"
+                      plain
+                      dimColor
+                      onPress={async () => {
+                        if (pending.some(p => p.id === t.id)) {
+                          $.ui.toast(`${t.id} already attached`)
+                        } else {
+                          pending = withAttached(pending, t)
+                          $.ui.toast(`Attached ${t.id}`)
+                        }
+                        $.ui.invalidate('ui.render')
+                      }}
+                    />
+                  </Box>
                   {Select && (
                     <Box flexShrink={0} marginLeft={1}>
                       <Select

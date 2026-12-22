@@ -1,7 +1,7 @@
 {
   "name": "workhub-claude-mods",
-  "version": "0.11.0",
-  "description": "Claude Code mods for a workhub vault: a sidebar pane that lists the vault's tasks by status, with a project filter and buttons that open notes in Obsidian, and a context gauge with the session folder and branch above the prompt. Does nothing outside a vault.",
+  "version": "0.12.0",
+  "description": "Claude Code mods for a workhub vault: a sidebar pane that lists the vault's tasks by status, with a project filter buttons that open notes in Obsidian, a paperclip that attaches a task to the next prompt, and a context gauge with the session folder and branch above the prompt. Does nothing outside a vault.",
   "author": {
     "name": "atman-33",
     "url": "https://github.com/atman-33"
