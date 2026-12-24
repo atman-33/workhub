@@ -32,6 +32,7 @@ A sidebar pane listing the vault's tasks:
   `📎 Attached` line sits right above the prompt box; pressing `T-XXXX ✕` there takes that task off. This is the Claude counterpart of the Antigravity
   pane's paperclip (`updateModelContext`);
 - Inbox is hidden by default; the `▸ Inbox (N)` toggle next to the Done count shows it, and the choice is remembered.
+- a `[Status | Today]` view toggle next to Inbox (remembered across sessions): `Today` merges today's `scheduled` tasks (`YYYY-MM-DD HH:MM` + optional `duration` in minutes) with MTG events read from `<vault>/daily-schedule/YYYY-MM-DD.md` (`- HH:MM-HH:MM Title` lines) in chronological order, inserts gap guides for 30+ minute free slots, and lists unscheduled open tasks in a collapsible section below. In `Status` view, tasks scheduled for today also show their `HH:MM` start time beside their id.
 
 A row that is held says so on the same line, before its title: a red `ban` icon
 with the days since `blocked_since` (the title then ends with the

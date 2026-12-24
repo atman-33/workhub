@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { attachedContext, reopens, withAttached } from './register'
+import { attachedContext, buildTimeline, parseDailySchedule, reopens, withAttached } from './register'
 
 const PANE = {
   plugin: 'workhub-claude-mods',
@@ -701,4 +701,79 @@ test('the row above the prompt lists attached tasks and takes one off', async ($
   expect(seen[0].context).toBeUndefined()
   await band.unmount()
   await pane.unmount()
+})
+
+test('parseDailySchedule parses time ranges and ignores malformed lines', () => {
+  const md = [
+    '# 2026-12-24',
+    '- 13:00-14:00 設計レビュー MTG',
+    '- 09:30–10:00 朝会',
+    '- 16:00~16:30 1on1',
+    '- 18:00-17:00 invalid reversed',
+    'plain text line',
+  ].join('\n')
+  const events = parseDailySchedule(md)
+  expect(events.map(e => `${e.start}-${e.end} ${e.title}`)).toEqual([
+    '09:30-10:00 朝会',
+    '13:00-14:00 設計レビュー MTG',
+    '16:00-16:30 1on1',
+  ])
+})
+
+test('Today view merges scheduled tasks, MTG events, gaps, and unscheduled tasks', async ($, on) => {
+  const now = new Date(2026, 11, 24, 10, 15).getTime()
+  const slash = (p: unknown) => String(p).replaceAll(String.fromCharCode(92), '/')
+  const taskFiles: Record<string, string> = {
+    'T-0001 a.md': file('T-0001', 'morning work', 'doing', 'scheduled: 2026-12-24 10:00\nduration: 90\n'),
+    'T-0002 b.md': file('T-0002', 'afternoon work', 'todo', 'scheduled: 2026-12-24 14:00\nduration: 60\n'),
+    'T-0003 c.md': file('T-0003', 'unscheduled review', 'review'),
+  }
+  const scheduleMd = '# 2026-12-24\n- 09:30-10:00 朝会\n- 13:00-14:00 設計レビュー\n'
+  const store: Record<string, unknown> = {}
+
+  on('session.cwd', () => ({ value: VAULT }))
+  on('fs.exists', (_: any, e: any) => ({
+    value: ['/vault/tasks', '/vault/_ai', '/vault/daily-schedule/2026-12-24.md'].some(p =>
+      slash(e.path).endsWith(p),
+    ),
+  }))
+  on('clock.now', () => ({ value: now }))
+  on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
+  on('store.set', (_: any, e: any) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+  on('fs.read', (_: any, e: any) => {
+    const p = slash(e.path)
+    if (p.endsWith('/daily-schedule/2026-12-24.md')) return { value: scheduleMd }
+    return { value: taskFiles[p.split('/').pop()!] }
+  })
+  on('fs.list', () => ({
+    value: Object.keys(taskFiles).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0, isLink: false })),
+  }))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // Default view is Status, showing today's scheduled time badge next to T-0001.
+  expect(await textsOf(ui)).toContain('10:00')
+  expect(await textsOf(ui)).toContain('Doing (1)')
+
+  // Switch to Today timeline view.
+  await ui.press({ key: 'view-today' })
+  expect(store.viewMode).toBe('today')
+  const t = await textsOf(ui)
+  expect(t).toContain('Today · 2026-12-24')
+  expect(t).toContain('MTG 2 · Scheduled 2')
+  expect(t).toContain('朝会')
+  expect(t).toContain('10:00-11:30')
+  expect(t).toContain('11:30-13:00 ── 空き 90m')
+  expect(t).toContain('設計レビュー')
+  expect(t).toContain('14:00-15:00')
+  expect(t).toContain('unscheduled review')
+
+  // Collapse unscheduled section.
+  await ui.press({ key: 'unscheduled-toggle' })
+  expect(store.showUnscheduled).toBe(false)
+  expect(await textsOf(ui)).not.toContain('unscheduled review')
+
+  await ui.unmount()
 })
