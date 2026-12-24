@@ -772,20 +772,20 @@ test('Today view merges scheduled tasks, MTG events, gaps, and unscheduled tasks
   const t = await textsOf(ui)
   expect(t).toContain('Today · 2026-12-24')
   expect(t).toContain('(09:00-18:00)')
-  expect(t).toContain('残空き 4h30m')
+  expect(t).toContain('Free 4h30m')
   // What is over is folded until the toggle opens it, and that is remembered.
   expect(t).not.toContain('朝会')
   await ui.press({ key: 'finished-toggle' })
   expect(store.showFinished).toBe(true)
   const opened = await textsOf(ui)
-  expect(opened).toContain('09:00-09:30 ── 空き 30m')
+  expect(opened).toContain('09:00-09:30 ── Free 30m')
   expect(opened).toContain('朝会')
   expect(t).toContain('10:00-11:30')
   expect(t).toContain('10:15')
-  expect(t).toContain('11:30-13:00 ── 空き 1h30m')
+  expect(t).toContain('11:30-13:00 ── Free 1h30m')
   expect(t).toContain('設計レビュー')
   expect(t).toContain('14:00-15:00')
-  expect(t).toContain('15:00-18:00 ── 空き 3h')
+  expect(t).toContain('15:00-18:00 ── Free 3h')
   expect(t).toContain('unscheduled review')
 
   // Collapse unscheduled section.
@@ -830,9 +830,9 @@ test('Today view reads work_hours from vault settings and allows per-day overrid
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const t1 = await textsOf(ui)
   expect(t1).toContain('(08:30-17:30)')
-  expect(t1).toContain('08:30-10:00 ── 空き 1h30m')
-  expect(t1).toContain('11:00-17:30 ── 空き 6h30m')
-  expect(t1).toContain('残空き 7h20m')
+  expect(t1).toContain('08:30-10:00 ── Free 1h30m')
+  expect(t1).toContain('11:00-17:30 ── Free 6h30m')
+  expect(t1).toContain('Free 7h20m')
   await ui.unmount()
 
   // Per-day override via `hours:` line in daily-schedule/YYYY-MM-DD.md wins.
@@ -917,7 +917,7 @@ test('a task past its time stays in view until it is done', async ($, on) => {
   }
 })
 
-test('相談 attaches what is left of today to the next prompt, once', async ($, on) => {
+test('Ask Claude attaches what is left of today to the next prompt, once', async ($, on) => {
   stubDay(on, { viewMode: 'today' })
   on('ui.toast', () => ({ value: undefined }))
   const seen: any[] = []
@@ -927,7 +927,7 @@ test('相談 attaches what is left of today to the next prompt, once', async ($,
   })
   const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await pane.press({ key: 'consult' })
-  expect(await textsOf(pane)).toContain('予定')
+  expect(await textsOf(pane)).toContain('Schedule')
 
   await $.prompt.submit({ text: 'where does T-0001 fit?' })
   const context = seen[0].context.join('\n')

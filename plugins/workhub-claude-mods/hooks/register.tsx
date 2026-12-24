@@ -201,7 +201,7 @@ export function remainingFreeMinutes(items: TimelineItem[], nowMin: number): num
   return total
 }
 
-// What the "相談" button puts on the next prompt: what is left of today, so a
+// What the "Ask Claude" button puts on the next prompt: what is left of today, so a
 // task can be placed into a free slot.
 export function scheduleContext(
   items: TimelineItem[],
@@ -912,7 +912,7 @@ export const register: Register = on => {
 
   // Tasks picked with 📎 in the pane; the next prompt carries them as context.
   let pending: AttachedTask[] = []
-  // Today's schedule picked with 相談, carried by the same prompt.
+  // Today's schedule picked with Ask Claude, carried by the same prompt.
   let consult: string | undefined
 
   // A written file joins the list once the call has gone through.
@@ -1012,7 +1012,7 @@ export const register: Register = on => {
           <Box marginLeft={2}>
             <Button
               key="detach-schedule"
-              label="予定 ✕"
+              label="Schedule ✕"
               plain
               onPress={() => {
                 consult = undefined
@@ -1335,7 +1335,7 @@ export const register: Register = on => {
         </Box>
         {(pending.length > 0 || consult !== undefined) && (
           <Text dimColor>
-            Attached: {[...(consult !== undefined ? ['予定'] : []), ...pending.map(p => p.id)].join(', ')}
+            Attached: {[...(consult !== undefined ? ['Schedule'] : []), ...pending.map(p => p.id)].join(', ')}
           </Text>
         )}
         {viewMode === 'today' && timeline ? (
@@ -1356,12 +1356,12 @@ export const register: Register = on => {
               </Text>
               <Text color="green" {...small}>
                 {' '}
-                残空き {formatDuration(freeLeft)}
+                Free {formatDuration(freeLeft)}
               </Text>
               <Box marginLeft={2}>
                 <Button
                   key="consult"
-                  label="相談"
+                  label="Ask Claude"
                   plain
                   onPress={() => {
                     // Every project: a slot another project holds is not free.
@@ -1401,7 +1401,7 @@ export const register: Register = on => {
                     <Box key={`gap-${idx}`} alignItems="center" minHeight={rowHeight}>
                       <Text color={past ? undefined : 'green'} dimColor={past} {...small}>
                         {'  '}
-                        {item.time} ── 空き {formatDuration(item.minutes)}
+                        {item.time} ── Free {formatDuration(item.minutes)}
                       </Text>
                     </Box>,
                   )
