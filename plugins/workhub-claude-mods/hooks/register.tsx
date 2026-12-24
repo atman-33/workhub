@@ -39,10 +39,11 @@ export type ScheduleEvent = {
   start: string
   end: string
   title: string
+  label?: string // the `[..]` in front of the title, when written
 }
 
 export type TimelineItem =
-  | { kind: 'mtg'; startMin: number; endMin: number; time: string; title: string }
+  | { kind: 'event'; startMin: number; endMin: number; time: string; title: string; label?: string }
   | { kind: 'task'; startMin: number; endMin: number; time: string; task: Task }
   | { kind: 'gap'; startMin: number; endMin: number; time: string; minutes: number }
 
@@ -101,6 +102,12 @@ const SECTIONS = [
 // gives the other timeline rows the same height (px).
 const ROW_HEIGHT = 36
 const ROW_SPACER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${ROW_HEIGHT}"></svg>`
+
+// Meetings stand out and breaks recede; any other label is one plain color.
+function labelColor(label: string): string {
+  if (label === 'MTG') return 'yellow'
+  return label === '休憩' ? GRAY : 'blue'
+}
 
 // ---------------------------------------------------------------- tasks
 function field(head: string, key: string): string {
@@ -204,7 +211,7 @@ export function scheduleContext(
   const lines = items
     .filter(it => it.endMin > nowMin)
     .map(it => {
-      if (it.kind === 'mtg') return `${it.time} MTG ${it.title}`
+      if (it.kind === 'event') return `${it.time} ${it.label ? `[${it.label}] ` : ''}${it.title}`
       if (it.kind === 'task') return `${it.time} ${it.task.id} ${it.task.title}`
       const from = Math.max(it.startMin, nowMin)
       return `${formatHHMM(from)}-${formatHHMM(it.endMin)} free (${formatDuration(it.endMin - from)})`
@@ -212,11 +219,12 @@ export function scheduleContext(
   return [
     `Today's schedule: ${today}, now ${formatHHMM(nowMin)}, working hours ${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`,
     ...(lines.length > 0 ? lines : ['Nothing is left in the working hours.']),
+    'Other entries live in daily-schedule/YYYY-MM-DD.md as `- HH:MM-HH:MM [MTG|作業|休憩|...] Title`; tag only real meetings [MTG].',
     'Once the owner agrees on a slot, record it with task-cli: update <id> --scheduled "YYYY-MM-DD HH:MM" --duration <minutes>',
   ].join('\n')
 }
 
-// Parses `- HH:MM-HH:MM Title` lines from `<vault>/daily-schedule/YYYY-MM-DD.md`.
+// Parses `- HH:MM-HH:MM [Label] Title` lines (label optional) from `<vault>/daily-schedule/YYYY-MM-DD.md`.
 export function parseDailySchedule(text: string): ScheduleEvent[] {
   const out: ScheduleEvent[] = []
   for (const rawLine of text.replace(/\r/g, '').split('\n')) {
@@ -225,18 +233,21 @@ export function parseDailySchedule(text: string): ScheduleEvent[] {
     const startMin = parseHHMM(m[1])
     const endMin = parseHHMM(m[2])
     if (startMin === undefined || endMin === undefined || endMin <= startMin) continue
+    // A markdown link (`[name](url)`) is part of the title, not a label.
+    const tagged = m[3].match(/^\[([^\[\]]+)\](?![(\]])\s*(.+)$/)
     out.push({
       startMin,
       endMin,
       start: formatHHMM(startMin),
       end: formatHHMM(endMin),
-      title: m[3],
+      title: tagged ? tagged[2] : m[3],
+      ...(tagged ? { label: tagged[1].trim() } : {}),
     })
   }
   return out.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin)
 }
 
-// Merges today's scheduled tasks with daily MTG events in chronological order
+// Merges today's scheduled tasks with daily schedule events in chronological order
 // and inserts free-slot guides (15+ min) across the configured working hours.
 export function buildTimeline(
   tasks: Task[],
@@ -245,14 +256,15 @@ export function buildTimeline(
   workHours: WorkHours = DEFAULT_WORK_HOURS,
 ): { items: TimelineItem[]; unscheduled: Task[] } {
   const entries: (
-    | { kind: 'mtg'; startMin: number; endMin: number; time: string; title: string }
+    | { kind: 'event'; startMin: number; endMin: number; time: string; title: string; label?: string }
     | { kind: 'task'; startMin: number; endMin: number; time: string; task: Task }
   )[] = events.map(ev => ({
-    kind: 'mtg',
+    kind: 'event',
     startMin: ev.startMin,
     endMin: ev.endMin,
     time: `${ev.start}-${ev.end}`,
     title: ev.title,
+    label: ev.label,
   }))
 
   const unscheduled: Task[] = []
@@ -275,7 +287,7 @@ export function buildTimeline(
 
   entries.sort((a, b) => {
     if (a.startMin !== b.startMin) return a.startMin - b.startMin
-    if (a.kind !== b.kind) return a.kind === 'mtg' ? -1 : 1
+    if (a.kind !== b.kind) return a.kind === 'event' ? -1 : 1
     if (a.kind === 'task' && b.kind === 'task') return byOrder(a.task, b.task)
     return a.endMin - b.endMin
   })
@@ -1369,18 +1381,20 @@ export const register: Register = on => {
                       </Text>
                     </Box>,
                   )
-                } else if (item.kind === 'mtg') {
+                } else if (item.kind === 'event') {
                   out.push(
-                    <Box key={`mtg-${idx}-${item.startMin}`} alignItems="center">
+                    <Box key={`event-${idx}-${item.startMin}`} alignItems="center">
                       {rowSpacer}
                       <Box flexShrink={0}>
                         <Text color={active ? 'yellow' : undefined} dimColor={!active} {...small}>
                           {'  '}
                           {item.time}{' '}
                         </Text>
-                        <Text color="yellow" bold={!past} dimColor={past} {...small}>
-                          MTG{' '}
-                        </Text>
+                        {item.label && (
+                          <Text color={labelColor(item.label)} bold={!past} dimColor={past} {...small}>
+                            {item.label}{' '}
+                          </Text>
+                        )}
                       </Box>
                       <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
                         <Text wrap="truncate-end" bold={active} dimColor={past} {...small}>
