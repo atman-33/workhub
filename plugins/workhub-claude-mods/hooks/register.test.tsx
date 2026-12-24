@@ -848,3 +848,62 @@ for (const view of ['status', 'today']) {
     await ui.unmount()
   })
 }
+
+const dayFiles: Record<string, string> = {
+  'T-0001 a.md': file('T-0001', 'open one', 'todo'),
+  'T-0002 b.md': file('T-0002', 'parked idea', 'inbox'),
+  'T-0003 c.md': file('T-0003', 'parked but timed', 'inbox', 'scheduled: 2026-12-24 14:00\nduration: 60\n'),
+}
+
+const stubDay = (on: any, store: Record<string, unknown>) => {
+  const now = new Date(2026, 11, 24, 10, 15).getTime()
+  const slash = (p: unknown) => String(p).replaceAll(String.fromCharCode(92), '/')
+  inVault(on)
+  on('clock.now', () => ({ value: now }))
+  on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
+  on('store.set', (_: any, e: any) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+  on('fs.read', (_: any, e: any) => ({ value: dayFiles[slash(e.path).split('/').pop()!] }))
+  on('fs.list', () => ({
+    value: Object.keys(dayFiles).map(name => ({ name, kind: 'file', size: 1, mtimeMs: 0, isLink: false })),
+  }))
+}
+
+test('Today lists the inbox once switched on, and always places a timed inbox task', async ($, on) => {
+  stubDay(on, { viewMode: 'today' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const off = await textsOf(ui)
+  expect(off).toContain('parked but timed')
+  expect(off).not.toContain('parked idea')
+
+  await ui.press({ key: 'inbox-toggle' })
+  const on_ = await textsOf(ui)
+  expect(on_).toContain('parked idea')
+  expect(on_).toContain('Inbox (')
+  // once on the timeline, not listed again
+  expect((await ui.findAll({ type: 'Button' })).filter((b: any) => b.text === 'T-0003').length).toBe(1)
+  await ui.unmount()
+})
+
+test('相談 attaches what is left of today to the next prompt, once', async ($, on) => {
+  stubDay(on, { viewMode: 'today' })
+  on('ui.toast', () => ({ value: undefined }))
+  const seen: any[] = []
+  on('prompt.submit', (_: any, e: any) => {
+    seen.push(e)
+    return { text: e.text, context: e.context }
+  })
+  const pane = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await pane.press({ key: 'consult' })
+  expect(await textsOf(pane)).toContain('予定')
+
+  await $.prompt.submit({ text: 'where does T-0001 fit?' })
+  const context = seen[0].context.join('\n')
+  expect(context).toContain('10:15-14:00 free (3h45m)')
+  expect(context).toContain('14:00-15:00 T-0003 parked but timed')
+  await $.prompt.submit({ text: 'again' })
+  expect(seen[1].context).toBeUndefined()
+  await pane.unmount()
+})

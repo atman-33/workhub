@@ -9,7 +9,7 @@ people who do not use the app are not affected.
 
 A sidebar pane listing the vault's tasks:
 
-- sections Doing, Review, ToDo and today's Done (inbox is never shown);
+- sections Doing, Review, ToDo and today's Done (Inbox is off until you turn it on);
 - rows inside a section follow the task's `order` (the position the app's board
   keeps; smallest on top), and tasks never ordered come last, by id. Ask Claude
   to put the tasks in execution order (the `workhub` plugin's `task-sequence`
@@ -32,7 +32,7 @@ A sidebar pane listing the vault's tasks:
   `📎 Attached` line sits right above the prompt box; pressing `T-XXXX ✕` there takes that task off. This is the Claude counterpart of the Antigravity
   pane's paperclip (`updateModelContext`);
 - Inbox is hidden by default; the `▸ Inbox (N)` toggle next to the Done count shows it, and the choice is remembered.
-- a `[Status | Today]` view toggle next to Inbox (remembered across sessions): `Today` merges today's `scheduled` tasks (`YYYY-MM-DD HH:MM` + optional `duration` in minutes) with MTG events read from `<vault>/daily-schedule/YYYY-MM-DD.md` (`- HH:MM-HH:MM Title` lines) in chronological order, shows a thin red horizontal `NOW` line (`●━━━━ HH:MM`) at the current time with past items dimmed, computes free slots (15+ min) and remaining free time across the vault's `work_hours` setting (`<vault>/.workhub/settings.json`, default `09:00-18:00`, overridable per day via `hours: HH:MM-HH:MM` in the daily schedule file), and lists unscheduled open tasks in a collapsible section below. In `Status` view, tasks scheduled for today also show their `HH:MM` start time beside their id.
+- a `[Status | Today]` view toggle next to Inbox (remembered across sessions): `Today` merges today's `scheduled` tasks (`YYYY-MM-DD HH:MM` + optional `duration` in minutes) with MTG events read from `<vault>/daily-schedule/YYYY-MM-DD.md` (`- HH:MM-HH:MM Title` lines) in chronological order, shows a thin red horizontal `NOW` line (`●━━━━ HH:MM`) at the current time with past items dimmed, computes free slots (15+ min) and remaining free time across the vault's `work_hours` setting (`<vault>/.workhub/settings.json`, default `09:00-18:00`, overridable per day via `hours: HH:MM-HH:MM` in the daily schedule file), and lists unscheduled open tasks in a collapsible section below. With the Inbox toggle on, the inbox tasks are listed under it; a task scheduled for today is on the timeline whatever its status, inbox included. The `相談` button attaches the rest of today (MTGs, scheduled tasks and free slots, across every project) to your next prompt, so you can ask Claude where a task fits; `予定 ✕` above the prompt takes it off. In `Status` view, tasks scheduled for today also show their `HH:MM` start time beside their id.
 
 A row that is held says so on the same line, before its title: a red `ban` icon
 with the days since `blocked_since` (the title then ends with the
