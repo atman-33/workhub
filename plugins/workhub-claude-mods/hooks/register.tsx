@@ -6,6 +6,7 @@ const FILTER_KEY = 'projectFilter'
 const INBOX_KEY = 'showInbox'
 const VIEW_KEY = 'viewMode'
 const UNSCHED_KEY = 'showUnscheduled'
+const FINISHED_KEY = 'showFinished'
 const GAP_MIN_MINUTES = 15
 const DEFAULT_WORK_HOURS: WorkHours = { startMin: 9 * 60, endMin: 18 * 60 }
 const ALL = '__all__'
@@ -903,6 +904,8 @@ export const register: Register = on => {
   let viewMode: ViewMode | undefined
   // Whether the unscheduled section in Today view is expanded.
   let showUnscheduled: boolean | undefined
+  // Whether Today also lists what is over; folded until asked for.
+  let showFinished: boolean | undefined
 
   // The files this session wrote in the vault, newest first.
   let artifacts: string[] = []
@@ -1100,6 +1103,9 @@ export const register: Register = on => {
     if (showUnscheduled === undefined) {
       showUnscheduled = (await $.store.get(UNSCHED_KEY)) !== false
     }
+    if (showFinished === undefined) {
+      showFinished = (await $.store.get(FINISHED_KEY)) === true
+    }
 
     // Done is a log of today's finish, so it stays in id order; the open
     // columns follow `order`, which an agent sets with `task-cli reorder`.
@@ -1162,6 +1168,12 @@ export const register: Register = on => {
     const unplacedInbox = rows.inbox.filter(t => !onTimeline.has(t.id))
     const rowSpacer = Svg && Select ? <Svg source={ROW_SPACER_SVG} alt="" width={1} height={ROW_HEIGHT} /> : null
     const freeLeft = timeline ? remainingFreeMinutes(timeline.items, nowMin) : 0
+    // Over: a done task, or an event or gap whose end has passed. A task past
+    // its time and not done stays in view, so nothing left over gets lost.
+    const isOver = (i: TimelineItem) =>
+      i.kind === 'task' ? i.task.status === 'done' : i.endMin <= nowMin
+    const finishedCount = timeline?.items.filter(i => i.kind !== 'gap' && isOver(i)).length ?? 0
+    const visibleItems = timeline?.items.filter(i => showFinished || !isOver(i)) ?? []
     const workHoursLabel = `${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`
     const nowTimeLabel = formatHHMM(nowMin)
     const renderNowLine = (key: string) => (
@@ -1361,10 +1373,23 @@ export const register: Register = on => {
                 />
               </Box>
             </Box>
+            {finishedCount > 0 && (
+              <Button
+                key="finished-toggle"
+                label={`${showFinished ? '▾' : '▸'} 終了 (${finishedCount})`}
+                plain
+                dimColor
+                onPress={async () => {
+                  showFinished = !showFinished
+                  await $.store.set(FINISHED_KEY, showFinished)
+                  $.ui.invalidate('ui.render')
+                }}
+              />
+            )}
             {(() => {
               const out: any[] = []
               let nowDrawn = false
-              timeline.items.forEach((item, idx) => {
+              visibleItems.forEach((item, idx) => {
                 if (!nowDrawn && nowMin < item.startMin) {
                   out.push(renderNowLine(`now-before-${idx}`))
                   nowDrawn = true
