@@ -1,5 +1,14 @@
 import { expect, test } from 'claude-code/testing'
-import { attachedContext, buildTimeline, parseDailySchedule, reopens, withAttached } from './register'
+import {
+  attachedContext,
+  buildTimeline,
+  parseDailySchedule,
+  parseScheduleHours,
+  parseWorkHours,
+  remainingFreeMinutes,
+  reopens,
+  withAttached,
+} from './register'
 
 const PANE = {
   plugin: 'workhub-claude-mods',
@@ -762,12 +771,16 @@ test('Today view merges scheduled tasks, MTG events, gaps, and unscheduled tasks
   expect(store.viewMode).toBe('today')
   const t = await textsOf(ui)
   expect(t).toContain('Today · 2026-12-24')
-  expect(t).toContain('MTG 2 · Scheduled 2')
+  expect(t).toContain('(09:00-18:00)')
+  expect(t).toContain('残空き 4h30m')
+  expect(t).toContain('09:00-09:30 ── 空き 30m')
   expect(t).toContain('朝会')
   expect(t).toContain('10:00-11:30')
-  expect(t).toContain('11:30-13:00 ── 空き 90m')
+  expect(t).toContain('10:15')
+  expect(t).toContain('11:30-13:00 ── 空き 1h30m')
   expect(t).toContain('設計レビュー')
   expect(t).toContain('14:00-15:00')
+  expect(t).toContain('15:00-18:00 ── 空き 3h')
   expect(t).toContain('unscheduled review')
 
   // Collapse unscheduled section.
@@ -776,4 +789,51 @@ test('Today view merges scheduled tasks, MTG events, gaps, and unscheduled tasks
   expect(await textsOf(ui)).not.toContain('unscheduled review')
 
   await ui.unmount()
+})
+
+test('Today view reads work_hours from vault settings and allows per-day override', async ($, on) => {
+  const now = new Date(2026, 11, 24, 9, 10).getTime()
+  const slash = (p: unknown) => String(p).replaceAll(String.fromCharCode(92), '/')
+  const store: Record<string, unknown> = { viewMode: 'today' }
+  let scheduleMd = '# 2026-12-24\n- 10:00-11:00 定例\n'
+
+  on('session.cwd', () => ({ value: VAULT }))
+  on('fs.exists', (_: any, e: any) => ({
+    value: [
+      '/vault/tasks',
+      '/vault/_ai',
+      '/vault/.workhub/settings.json',
+      '/vault/daily-schedule/2026-12-24.md',
+    ].some(p => slash(e.path).endsWith(p)),
+  }))
+  on('clock.now', () => ({ value: now }))
+  on('store.get', (_: any, e: any) => ({ value: store[e.key] }))
+  on('store.set', (_: any, e: any) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+  on('fs.read', (_: any, e: any) => {
+    const p = slash(e.path)
+    if (p.endsWith('/.workhub/settings.json')) {
+      return { value: JSON.stringify({ settings: { work_hours: '08:30-17:30' } }) }
+    }
+    if (p.endsWith('/daily-schedule/2026-12-24.md')) return { value: scheduleMd }
+    return { value: '' }
+  })
+  on('fs.list', () => ({ value: [] }))
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const t1 = await textsOf(ui)
+  expect(t1).toContain('(08:30-17:30)')
+  expect(t1).toContain('08:30-10:00 ── 空き 1h30m')
+  expect(t1).toContain('11:00-17:30 ── 空き 6h30m')
+  expect(t1).toContain('残空き 7h20m')
+  await ui.unmount()
+
+  // Per-day override via `hours:` line in daily-schedule/YYYY-MM-DD.md wins.
+  scheduleMd = 'hours: 09:00-15:00\n- 10:00-11:00 定例\n'
+  expect(parseScheduleHours(scheduleMd)).toEqual({ startMin: 540, endMin: 900 })
+  expect(parseWorkHours('08:30-17:30')).toEqual({ startMin: 510, endMin: 1050 })
+  const tl = buildTimeline([], parseDailySchedule(scheduleMd), '2026-12-24', { startMin: 540, endMin: 900 })
+  expect(remainingFreeMinutes(tl.items, 9 * 60 + 10)).toBe(50 + 240)
 })
