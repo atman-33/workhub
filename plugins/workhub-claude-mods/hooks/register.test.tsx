@@ -907,3 +907,15 @@ test('相談 attaches what is left of today to the next prompt, once', async ($,
   expect(seen[1].context).toBeUndefined()
   await pane.unmount()
 })
+
+test('a schedule line carries its label only when one is written', () => {
+  const events = parseDailySchedule(
+    ['- 11:30-12:00 [MTG] 昼会', '- 12:00-13:00 [休憩] 昼食', '- 16:00-16:30 ビルド待ち', '- 17:00-17:30 [spec](https://example.com) を読む'].join('\n'),
+  )
+  expect(events.map(e => [e.label, e.title])).toEqual([
+    ['MTG', '昼会'],
+    ['休憩', '昼食'],
+    [undefined, 'ビルド待ち'],
+    [undefined, '[spec](https://example.com) を読む'],
+  ])
+})
