@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { Archive, ChevronDown, ClipboardList } from "lucide-react";
+import { Archive, CheckCheck, ChevronDown, ClipboardList } from "lucide-react";
 import { ArchiveMoreFooter, type ArchiveFooterProps } from "@/components/archive-more-footer";
 import { Badge } from "@/components/ui/badge";
 import { Hint } from "@/components/ui/hint";
@@ -102,12 +102,14 @@ interface Props {
   /** Clears a task's blocked flag along with its note and date. */
   onUnblock: (task: Task) => void;
   onArchive: (task: Task, archived: boolean) => void;
+  /** Marks every task in the Review column as Done in one action. */
+  onCompleteReview: () => void;
   /** Archives every non-archived task in the Done column in one action. */
   onArchiveDone: () => void;
   onDelete: (task: Task) => void;
 }
 
-export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archiveFooter, waiting, onOpen, onMove, onLaunchAgent, onCopyTaskPrompt, onSendToClaudeDesktop, claudeDesktopMode, onOpenInObsidian, onOpenBacklogItem, onCyclePriority, onEditBlocked, onUnblock, onArchive, onArchiveDone, onDelete }: Props) {
+export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archiveFooter, waiting, onOpen, onMove, onLaunchAgent, onCopyTaskPrompt, onSendToClaudeDesktop, claudeDesktopMode, onOpenInObsidian, onOpenBacklogItem, onCyclePriority, onEditBlocked, onUnblock, onArchive, onCompleteReview, onArchiveDone, onDelete }: Props) {
   const t = useT();
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropPos, setDropPos] = useState<DropPos>(null);
@@ -239,6 +241,7 @@ export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archive
         <div className="flex items-center justify-between border-b px-2.5 py-2">
           <span className="text-xs font-semibold">{t(col.labelKey)}</span>
           <div className="flex items-center gap-1.5">
+            {reviewCompleteButton(col)}
             {doneArchiveButton(col)}
             <span className="text-[11px] text-muted-foreground">{col.items.length}</span>
           </div>
@@ -402,6 +405,19 @@ export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archive
     </div>
   );
 
+  const reviewCompleteButton = (col: Column) =>
+    col.key === "review" && col.items.some((t) => !t.archived) ? (
+      <Hint label={t("task.kanban.completeAllReview")}>
+        <button
+          className="flex items-center rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+          onClick={onCompleteReview}
+          aria-label={t("task.kanban.completeAllReview")}
+        >
+          <CheckCheck className="size-3.5" />
+        </button>
+      </Hint>
+    ) : null;
+
   const doneArchiveButton = (col: Column) =>
     col.key === "done" && col.items.some((t) => !t.archived) ? (
       <Hint label={t("task.kanban.archiveAllDone")}>
@@ -440,6 +456,10 @@ export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archive
           >
             <span className="text-xs font-semibold">{t(col.labelKey)}</span>
             <div className="flex items-center gap-1.5">
+              {reviewCompleteButton({
+                ...col,
+                ...columnWithEffectiveOrders(tasks, col.key),
+              })}
               {doneArchiveButton({
                 ...col,
                 ...columnWithEffectiveOrders(tasks, col.key),

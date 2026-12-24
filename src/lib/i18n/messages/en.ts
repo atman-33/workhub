@@ -205,6 +205,7 @@ export const en = {
   "task.terminal.embedLabel": "Embed terminal",
   "task.terminal.embedDescription":
     "Show herdr inside the app instead of launching an external window. Off hides the Terminal toggle beside this button.",
+  "task.kanban.completeAllReview": "Mark all Review tasks as Done",
   "task.kanban.archiveAllDone": "Archive all Done tasks",
 
   "task.assignee.me": "Me",
@@ -268,6 +269,9 @@ export const en = {
 
   "task.confirm.deleteTitle": "Delete task",
   "task.confirm.deleteDescription": "Move \"{id} {title}\" to the recycle bin?",
+  "task.confirm.completeReviewDescriptionOne": "Mark the 1 task in the Review column as Done?",
+  "task.confirm.completeReviewDescriptionOther": "Mark all {count} tasks in the Review column as Done?",
+  "task.confirm.completeReviewConfirm": "Mark Done",
   "task.confirm.archiveDoneDescriptionOne": "Archive the 1 task in the Done column?",
   "task.confirm.archiveDoneDescriptionOther": "Archive all {count} tasks in the Done column?",
 
