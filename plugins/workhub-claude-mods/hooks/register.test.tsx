@@ -910,7 +910,7 @@ test('a task past its time stays in view until it is done', async ($, on) => {
     expect(text).toContain('left over')
     expect(text).not.toContain('already finished')
     const toggle: any = await ui.find({ key: 'finished-toggle' })
-    expect(toggle.props.label).toBe('▸ 終了 (1)')
+    expect(toggle.props.label).toBe('▸ Finished (1)')
     await ui.unmount()
   } finally {
     for (const name of Object.keys(late)) delete dayFiles[name]

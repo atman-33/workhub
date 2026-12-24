@@ -1376,7 +1376,7 @@ export const register: Register = on => {
             {finishedCount > 0 && (
               <Button
                 key="finished-toggle"
-                label={`${showFinished ? '▾' : '▸'} 終了 (${finishedCount})`}
+                label={`${showFinished ? '▾' : '▸'} Finished (${finishedCount})`}
                 plain
                 dimColor
                 onPress={async () => {
