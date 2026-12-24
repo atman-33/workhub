@@ -6,11 +6,13 @@ const FILTER_KEY = 'projectFilter'
 const INBOX_KEY = 'showInbox'
 const VIEW_KEY = 'viewMode'
 const UNSCHED_KEY = 'showUnscheduled'
-const GAP_MIN_MINUTES = 30
+const GAP_MIN_MINUTES = 15
+const DEFAULT_WORK_HOURS: WorkHours = { startMin: 9 * 60, endMin: 18 * 60 }
 const ALL = '__all__'
 const NONE = '__none__' // tasks with no `project`
 
 type ViewMode = 'status' | 'today'
+export type WorkHours = { startMin: number; endMin: number }
 
 type Task = {
   id: string
@@ -68,6 +70,12 @@ const ICON_BODY: Record<string, string> = {
   list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
   clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>',
 }
+
+const NOW_LINE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="8" viewBox="0 0 260 8">' +
+  '<circle cx="4" cy="4" r="3" fill="#ef4444"/>' +
+  '<line x1="7" y1="4" x2="260" y2="4" stroke="#ef4444" stroke-width="1.5"/>' +
+  '</svg>'
 
 function svg(name: string, color: string): string {
   return (
@@ -148,6 +156,38 @@ function parseHHMM(raw: string): number | undefined {
   return h * 60 + min
 }
 
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes}m`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m ? `${h}h${m}m` : `${h}h`
+}
+
+export function parseWorkHours(raw: string): WorkHours | undefined {
+  const m = raw.trim().match(/^(\d{1,2}:\d{2})\s*[-–~]\s*(\d{1,2}:\d{2})$/)
+  if (!m) return undefined
+  const startMin = parseHHMM(m[1])
+  const endMin = parseHHMM(m[2])
+  if (startMin === undefined || endMin === undefined || endMin <= startMin) return undefined
+  return { startMin, endMin }
+}
+
+// Optional per-day override (`hours: 09:00-15:00`) inside `<vault>/daily-schedule/YYYY-MM-DD.md`.
+export function parseScheduleHours(text: string): WorkHours | undefined {
+  const m = text.replace(/\r/g, '').match(/^\s*hours:[ \t]*(.+)$/im)
+  return m ? parseWorkHours(m[1]) : undefined
+}
+
+export function remainingFreeMinutes(items: TimelineItem[], nowMin: number): number {
+  let total = 0
+  for (const it of items) {
+    if (it.kind === 'gap' && it.endMin > nowMin) {
+      total += it.endMin - Math.max(it.startMin, nowMin)
+    }
+  }
+  return total
+}
+
 // Parses `- HH:MM-HH:MM Title` lines from `<vault>/daily-schedule/YYYY-MM-DD.md`.
 export function parseDailySchedule(text: string): ScheduleEvent[] {
   const out: ScheduleEvent[] = []
@@ -169,11 +209,12 @@ export function parseDailySchedule(text: string): ScheduleEvent[] {
 }
 
 // Merges today's scheduled tasks with daily MTG events in chronological order
-// and inserts gap guides whenever 30+ minutes sit free between items.
+// and inserts free-slot guides (15+ min) across the configured working hours.
 export function buildTimeline(
   tasks: Task[],
   events: ScheduleEvent[],
   today: string,
+  workHours: WorkHours = DEFAULT_WORK_HOURS,
 ): { items: TimelineItem[]; unscheduled: Task[] } {
   const entries: (
     | { kind: 'mtg'; startMin: number; endMin: number; time: string; title: string }
@@ -213,19 +254,28 @@ export function buildTimeline(
   })
 
   const items: TimelineItem[] = []
-  let prevEnd: number | undefined
+  let cursor = workHours.startMin
   for (const entry of entries) {
-    if (prevEnd !== undefined && entry.startMin - prevEnd >= GAP_MIN_MINUTES) {
+    if (entry.startMin - cursor >= GAP_MIN_MINUTES) {
       items.push({
         kind: 'gap',
-        startMin: prevEnd,
+        startMin: cursor,
         endMin: entry.startMin,
-        time: `${formatHHMM(prevEnd)}-${formatHHMM(entry.startMin)}`,
-        minutes: entry.startMin - prevEnd,
+        time: `${formatHHMM(cursor)}-${formatHHMM(entry.startMin)}`,
+        minutes: entry.startMin - cursor,
       })
     }
     items.push(entry)
-    prevEnd = prevEnd === undefined ? entry.endMin : Math.max(prevEnd, entry.endMin)
+    cursor = Math.max(cursor, entry.endMin)
+  }
+  if (workHours.endMin - cursor >= GAP_MIN_MINUTES) {
+    items.push({
+      kind: 'gap',
+      startMin: cursor,
+      endMin: workHours.endMin,
+      time: `${formatHHMM(cursor)}-${formatHHMM(workHours.endMin)}`,
+      minutes: workHours.endMin - cursor,
+    })
   }
 
   unscheduled.sort(byOrder)
@@ -296,15 +346,37 @@ async function findBacklog(
 async function load(
   $: any,
   vault: string,
-): Promise<{ tasks: Task[]; events: ScheduleEvent[]; today: string; nowMin: number; error?: string }> {
+): Promise<{
+  tasks: Task[]
+  events: ScheduleEvent[]
+  workHours: WorkHours
+  today: string
+  nowMin: number
+  error?: string
+}> {
   const d = new Date(await $.clock.now())
   const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   const nowMin = d.getHours() * 60 + d.getMinutes()
+  let workHours: WorkHours = DEFAULT_WORK_HOURS
+  try {
+    const settingsPath = `${vault}/.workhub/settings.json`
+    if (await $.fs.exists(settingsPath)) {
+      const parsed = JSON.parse(await $.fs.read(settingsPath))
+      const rawHours = parsed?.settings?.work_hours ?? parsed?.work_hours
+      if (typeof rawHours === 'string') {
+        workHours = parseWorkHours(rawHours) ?? workHours
+      }
+    }
+  } catch {
+    // missing or malformed vault settings: keep default working hours
+  }
   let events: ScheduleEvent[] = []
   try {
     const schedulePath = `${vault}/daily-schedule/${today}.md`
     if (await $.fs.exists(schedulePath)) {
-      events = parseDailySchedule(await $.fs.read(schedulePath))
+      const rawSchedule = await $.fs.read(schedulePath)
+      events = parseDailySchedule(rawSchedule)
+      workHours = parseScheduleHours(rawSchedule) ?? workHours
     }
   } catch {
     // missing or unreadable daily schedule: show no MTG events
@@ -337,9 +409,9 @@ async function load(
         return dep !== undefined && dep.status !== 'review' && dep.status !== 'done'
       })
     }
-    return { tasks, events, today, nowMin }
+    return { tasks, events, workHours, today, nowMin }
   } catch (err) {
-    return { tasks: [], events, today, nowMin, error: String(err) }
+    return { tasks: [], events, workHours, today, nowMin, error: String(err) }
   }
 }
 
@@ -957,7 +1029,7 @@ export const register: Register = on => {
     vault = vault ?? (await findVault($))
     if (!vault) return next(e)
     const { Box, Text, Button, Svg, Select } = $.ui.resolve(e) as any
-    const { tasks, events, today, nowMin, error } = await load($, vault)
+    const { tasks, events, workHours, today, nowMin, error } = await load($, vault)
     // One step below the section headings, where the engine can draw it.
     const small: { size?: 'footnote' } = (await takesSize($)) ? { size: 'footnote' } : {}
 
@@ -1021,8 +1093,26 @@ export const register: Register = on => {
     // note, one quiet glyph at the row's end opens the backlog entry note.
     const BACKLOG_GLYPH = '▤'
     const sectionByStatus = new Map(SECTIONS.map(s => [s.status, s]))
-    const timeline = viewMode === 'today' ? buildTimeline(inScope, events, today) : undefined
-    const scheduledTaskCount = timeline ? timeline.items.filter(i => i.kind === 'task').length : 0
+    const timeline = viewMode === 'today' ? buildTimeline(inScope, events, today, workHours) : undefined
+    const freeLeft = timeline ? remainingFreeMinutes(timeline.items, nowMin) : 0
+    const workHoursLabel = `${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`
+    const nowTimeLabel = formatHHMM(nowMin)
+    const renderNowLine = (key: string) => (
+      <Box key={key} alignItems="center">
+        <Text>{'  '}</Text>
+        {Svg ? (
+          <Svg source={NOW_LINE_SVG} alt={`NOW ${nowTimeLabel}`} width={220} height={8} />
+        ) : (
+          <Text color="red" {...small}>
+            ●──────────
+          </Text>
+        )}
+        <Text color="red" bold {...small}>
+          {' '}
+          {nowTimeLabel}
+        </Text>
+      </Box>
+    )
 
     const renderTaskControls = (t: Task) => (
       <>
@@ -1153,88 +1243,100 @@ export const register: Register = on => {
               </Text>
               <Text dimColor {...small}>
                 {' '}
-                (MTG {events.length} · Scheduled {scheduledTaskCount})
+                ({workHoursLabel})
+              </Text>
+              <Text color="green" {...small}>
+                {' '}
+                残空き {formatDuration(freeLeft)}
               </Text>
             </Box>
-            {timeline.items.length === 0 && (
-              <Box marginTop={1}>
-                <Text dimColor {...small}>
-                  {'  '}No scheduled tasks or MTG events for today
-                </Text>
-              </Box>
-            )}
-            {timeline.items.map((item, idx) => {
-              if (item.kind === 'gap') {
-                return (
-                  <Box key={`gap-${idx}`}>
-                    <Text dimColor {...small}>
-                      {'  '}
-                      {item.time} ── 空き {item.minutes}m
-                    </Text>
-                  </Box>
-                )
-              }
-              if (item.kind === 'mtg') {
+            {(() => {
+              const out: any[] = []
+              let nowDrawn = false
+              timeline.items.forEach((item, idx) => {
+                if (!nowDrawn && nowMin < item.startMin) {
+                  out.push(renderNowLine(`now-before-${idx}`))
+                  nowDrawn = true
+                }
                 const past = item.endMin <= nowMin
-                return (
-                  <Box key={`mtg-${idx}-${item.startMin}`}>
-                    <Box flexShrink={0}>
-                      <Text dimColor {...small}>
+                const active = item.startMin <= nowMin && nowMin < item.endMin
+                if (item.kind === 'gap') {
+                  out.push(
+                    <Box key={`gap-${idx}`}>
+                      <Text color={past ? undefined : 'green'} dimColor={past} {...small}>
                         {'  '}
-                        {item.time}{' '}
+                        {item.time} ── 空き {formatDuration(item.minutes)}
                       </Text>
-                      <Text color="yellow" bold={!past} dimColor={past} {...small}>
-                        MTG{' '}
-                      </Text>
-                    </Box>
-                    <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                      <Text wrap="truncate-end" dimColor={past} {...small}>
-                        {item.title}
-                      </Text>
-                    </Box>
-                  </Box>
-                )
-              }
-              const t = item.task
-              const sec = sectionByStatus.get(t.status as any)
-              const isNow = item.startMin <= nowMin && nowMin < item.endMin
-              return (
-                <Box key={`tl-${t.id}`}>
-                  <Box flexShrink={0} alignItems="center">
-                    <Text color={isNow ? 'cyan' : undefined} dimColor={!isNow} {...small}>
-                      {'  '}
-                      {item.time}{' '}
-                    </Text>
-                    {sec &&
-                      (Svg ? (
-                        <Svg source={svg(sec.icon, sec.color)} alt={sec.label} width={12} height={12} />
-                      ) : (
-                        <Text>{sec.emoji}</Text>
-                      ))}
-                    <Text> </Text>
-                    <Button
-                      key={`${t.id}-note`}
-                      label={t.id}
-                      plain
-                      dimColor={t.status === 'done'}
-                      onPress={() => openInObsidian($, t.file)}
-                    />
-                  </Box>
-                  <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                    <Text
-                      wrap="truncate-end"
-                      {...small}
-                      dimColor={t.status === 'done'}
-                      color={marks(t, today)[0]?.text}
-                    >
-                      {' '}
-                      {t.title}
-                    </Text>
-                  </Box>
-                  {renderTaskControls(t)}
-                </Box>
-              )
-            })}
+                    </Box>,
+                  )
+                } else if (item.kind === 'mtg') {
+                  out.push(
+                    <Box key={`mtg-${idx}-${item.startMin}`}>
+                      <Box flexShrink={0}>
+                        <Text color={active ? 'yellow' : undefined} dimColor={!active} {...small}>
+                          {'  '}
+                          {item.time}{' '}
+                        </Text>
+                        <Text color="yellow" bold={!past} dimColor={past} {...small}>
+                          MTG{' '}
+                        </Text>
+                      </Box>
+                      <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+                        <Text wrap="truncate-end" bold={active} dimColor={past} {...small}>
+                          {item.title}
+                        </Text>
+                      </Box>
+                    </Box>,
+                  )
+                } else {
+                  const t = item.task
+                  const sec = sectionByStatus.get(t.status as any)
+                  out.push(
+                    <Box key={`tl-${t.id}`}>
+                      <Box flexShrink={0} alignItems="center">
+                        <Text color={active ? 'cyan' : undefined} dimColor={!active} {...small}>
+                          {'  '}
+                          {item.time}{' '}
+                        </Text>
+                        {sec &&
+                          (Svg ? (
+                            <Svg source={svg(sec.icon, sec.color)} alt={sec.label} width={12} height={12} />
+                          ) : (
+                            <Text>{sec.emoji}</Text>
+                          ))}
+                        <Text> </Text>
+                        <Button
+                          key={`${t.id}-note`}
+                          label={t.id}
+                          plain
+                          dimColor={past || t.status === 'done'}
+                          onPress={() => openInObsidian($, t.file)}
+                        />
+                      </Box>
+                      <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+                        <Text
+                          wrap="truncate-end"
+                          {...small}
+                          bold={active}
+                          dimColor={past || t.status === 'done'}
+                          color={marks(t, today)[0]?.text}
+                        >
+                          {' '}
+                          {t.title}
+                        </Text>
+                      </Box>
+                      {renderTaskControls(t)}
+                    </Box>,
+                  )
+                }
+                if (!nowDrawn && active) {
+                  out.push(renderNowLine(`now-after-${idx}`))
+                  nowDrawn = true
+                }
+              })
+              if (!nowDrawn) out.push(renderNowLine('now-end'))
+              return out
+            })()}
             {timeline.unscheduled.length > 0 && (
               <Box flexDirection="column" marginTop={1}>
                 <Button
