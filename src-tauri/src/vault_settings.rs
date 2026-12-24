@@ -56,6 +56,9 @@ const VAULT_SCOPED: &[&str] = &[
     // Which language the app is read in (T-0409); replaced the schedule-only
     // `schedule_locale`, aliased below.
     "ui_locale",
+    // Daily working hours (`HH:MM-HH:MM`, T-1849): owner's routine rather than
+    // a machine property, read by the timeline view.
+    "work_hours",
     // How the top-bar tabs are ordered and which are hidden (T-0684): a
     // working preference of the owner, so a second PC shows the same bar.
     "tab_order",

@@ -213,6 +213,9 @@ export interface Settings {
    * the default - they are hidden; desktop.ini is hidden either way.
    * Vault-scoped. Managed from the Docs tab. */
   docs_show_hidden: boolean;
+  /** Daily working hours (`HH:MM-HH:MM`, default `"09:00-18:00"`), used by the
+   * timeline view to compute free slots. Vault-scoped (T-1849). */
+  work_hours: string;
 }
 
 /** One entry in the Docs tab's Shortcuts section (T-0276). A shortcut is its
