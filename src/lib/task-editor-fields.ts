@@ -32,6 +32,9 @@ export interface TaskDraft {
   /** Predecessor task ids, comma-separated like `tags`. */
   dependsOn: string;
   due: string;
+  scheduled: string;
+  /** Estimated minutes as string for form editing; empty = unset. */
+  duration: string;
   tags: string; // comma-separated for editing
   content: string;
 }
@@ -56,6 +59,8 @@ export function draftFromTask(task: Task): TaskDraft {
     blockedSince: task.blocked_since,
     dependsOn: task.depends_on.join(", "),
     due: task.due,
+    scheduled: task.scheduled,
+    duration: task.duration ? String(task.duration) : "",
     tags: task.tags.join(", "),
     content: parseBody(task.body).content,
   };
@@ -93,6 +98,11 @@ export function fieldsFromDraft(
       .map((t) => t.trim())
       .filter(Boolean),
     due: draft.due,
+    scheduled: draft.scheduled,
+    duration: (() => {
+      const n = Number(draft.duration.trim());
+      return draft.duration.trim() !== "" && Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+    })(),
     tags: draft.tags
       .split(",")
       .map((t) => t.trim())
@@ -125,6 +135,8 @@ type UpdateTaskInputFields = {
   blockedSince: string;
   dependsOn: string[];
   due: string;
+  scheduled: string;
+  duration: number;
   tags: string[];
 };
 

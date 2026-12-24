@@ -33,6 +33,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { ModelCombobox } from "@/components/model-combobox";
 import { Switch } from "@/components/ui/switch";
 import { DatePicker } from "@/components/ui/date-picker";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { ClaudeDesktopButton } from "@/components/claude-desktop-button";
 import { CopyPromptButton } from "@/components/copy-prompt-button";
@@ -40,6 +41,7 @@ import { LaunchAgentButton } from "@/components/launch-agent-button";
 import { OpenInObsidianButton } from "@/components/open-in-obsidian-button";
 import { PriorityBadge } from "@/components/priority-badge";
 import { TaskDependsOnField } from "@/components/task-depends-on-field";
+import { formatLocalDateTime, parseLocalDateTime } from "@/lib/date-time";
 import { todayString } from "@/lib/task-blocked";
 import { buildBody, parseBody } from "@/lib/task-body";
 import {
@@ -77,6 +79,8 @@ const EMPTY_DRAFT: TaskDraft = {
   blockedSince: "",
   dependsOn: "",
   due: "",
+  scheduled: "",
+  duration: "",
   tags: "",
   content: "",
 };
@@ -220,14 +224,14 @@ export function TaskEditorForm({
       const seeded = draftFromTask(task);
       setDraft(seeded);
       setOptionalOpen(
-        Boolean(seeded.due || seeded.tags.trim() || seeded.blocked || seeded.dependsOn),
+        Boolean(seeded.due || seeded.scheduled || seeded.duration || seeded.tags.trim() || seeded.blocked || seeded.dependsOn),
       );
     } else {
       draftTaskIdRef.current = null;
       const loaded = loadCreateDraft() ?? EMPTY_DRAFT;
       setDraft(loaded);
       setOptionalOpen(
-        Boolean(loaded.due || loaded.tags.trim() || loaded.blocked || loaded.dependsOn),
+        Boolean(loaded.due || loaded.scheduled || loaded.duration || loaded.tags.trim() || loaded.blocked || loaded.dependsOn),
       );
     }
     dirtyFieldsRef.current = new Set();
@@ -522,7 +526,7 @@ export function TaskEditorForm({
   // Worktree followed it to the main row (B-025 rework) for the same reason:
   // it is a launch setting, read at a glance before a launch.
   const hasOptionalDetails = Boolean(
-    draft.due || draft.tags.trim() || draft.blocked || draft.dependsOn,
+    draft.due || draft.scheduled || draft.duration || draft.tags.trim() || draft.blocked || draft.dependsOn,
   );
 
   const handleClose = useCallback(() => {
@@ -1030,6 +1034,44 @@ export function TaskEditorForm({
           </button>
           {optionalOpen && (
             <div className="space-y-2 px-3 pb-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                {field(
+                  t("taskEditor.field.scheduled"),
+                  <DateTimePicker
+                    value={parseLocalDateTime(draft.scheduled)}
+                    onChange={(v) =>
+                      update({ scheduled: v === null ? "" : formatLocalDateTime(v) })
+                    }
+                    placeholder={t("taskEditor.field.scheduledPlaceholder")}
+                  />,
+                )}
+                {field(
+                  t("taskEditor.field.duration"),
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={15}
+                      value={draft.duration}
+                      onChange={(e) => update({ duration: e.target.value })}
+                      className="h-8 w-16 text-xs"
+                      placeholder="min"
+                    />
+                    {(["30", "60", "90", "120"] as const).map((m) => (
+                      <Button
+                        key={m}
+                        type="button"
+                        variant={draft.duration === m ? "default" : "outline"}
+                        size="sm"
+                        className="h-8 px-1.5 text-[11px]"
+                        onClick={() => update({ duration: draft.duration === m ? "" : m })}
+                      >
+                        {m}m
+                      </Button>
+                    ))}
+                  </div>,
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 {field(
                   t("taskEditor.field.due"),

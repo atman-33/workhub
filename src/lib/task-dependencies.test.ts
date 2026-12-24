@@ -20,6 +20,8 @@ function task(id: string, status: Task["status"], depends_on: string[] = []): Ta
     model: "",
     order: null,
     due: "",
+    scheduled: "",
+    duration: null,
     tags: [],
     archived: false,
     confirm: false,

@@ -337,6 +337,12 @@ export function TaskKanban({ tasks, groupBy = "none", projectOrder = [], archive
                       </span>
                     )}
                     <span>· {task.assignee}</span>
+                    {task.scheduled && (
+                      <span className="text-sky-400/90">
+                        · {task.scheduled}
+                        {task.duration ? ` (${task.duration}m)` : ""}
+                      </span>
+                    )}
                     {task.due && (
                       <span className={dueTone(task.due, task.status)}>· {task.due}</span>
                     )}

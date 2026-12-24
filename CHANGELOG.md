@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.188.0 (2026-12-24)
+
+- **Tasks can now carry a planned start time (`scheduled`) and optional estimated duration (`duration`)** (T-1845). The task editor's Optional section reuses `DateTimePicker` for `scheduled` (`YYYY-MM-DD HH:MM`, local time) and adds a `duration` (minutes) field with quick presets (`30m` / `60m` / `90m` / `120m`). Both fields round-trip in task frontmatter (omitted when unset), appear in `_ai/index/tasks.json`, display on Kanban cards and list rows, and are supported by `task-cli.mjs` (`--scheduled` / `--duration`) and `vault-template/.claude/rules/tasks.md`. The `workhub` plugin is 0.68.0.
+
 ## 0.187.0 (2026-12-24)
 
 - **Mark all visible Review tasks as Done in one click** (T-1844). The Review column header on the Kanban board (both flat and grouped by project) now carries a bulk-complete button beside its task count, matching the Done column's bulk-archive button. Clicking it asks for confirmation and moves every currently visible Review task to `done` (stamping `completed` as usual).

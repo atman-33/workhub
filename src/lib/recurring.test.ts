@@ -39,6 +39,8 @@ function task(overrides: Partial<Task> = {}): Task {
     model: "",
     order: 1,
     due: "",
+    scheduled: "",
+    duration: null,
     tags: [],
     archived: false,
     confirm: false,

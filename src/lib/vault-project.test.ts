@@ -75,6 +75,8 @@ function task(over: Partial<Task> = {}): Task {
     model: "",
     order: null,
     due: "",
+    scheduled: "",
+    duration: null,
     tags: [],
     created: "2026-08-01",
     updated: "2026-08-01",
