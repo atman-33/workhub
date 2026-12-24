@@ -837,3 +837,14 @@ test('Today view reads work_hours from vault settings and allows per-day overrid
   const tl = buildTimeline([], parseDailySchedule(scheduleMd), '2026-12-24', { startMin: 540, endMin: 900 })
   expect(remainingFreeMinutes(tl.items, 9 * 60 + 10)).toBe(50 + 240)
 })
+
+for (const view of ['status', 'today']) {
+  test(`row controls share one row box in the ${view} view`, async ($, on) => {
+    stub(on, view)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const box: any = await ui.find({ key: 'T-0001-controls' })
+    expect(box.type).toBe('Box')
+    expect(box.props.flexDirection).not.toBe('column')
+    await ui.unmount()
+  })
+}
