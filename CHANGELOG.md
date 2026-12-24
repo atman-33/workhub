@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.190.0 (2026-12-24)
+
+- **Agents in any vault now know how to write the daily schedule** (PR #546). The Today timeline of the mods Tasks pane reads `daily-schedule/YYYY-MM-DD.md`, but nothing told an agent the line format. The vault template now ships a `daily-schedule.md` rule that loads when a file in that folder is touched: `- HH:MM-HH:MM [Label] Title`, with `[MTG]` kept for real meetings. Existing vaults get it on the next template update.
+- **The Today timeline no longer calls every schedule entry a meeting** (PR #545). A line may now start with `[Label]`, shown as written (`MTG` in yellow, `休憩` in gray, others in blue), and a line without one gets no label. Tag your real meetings `[MTG]`.
+- **Today lists the inbox and can be discussed with Claude** (PR #544). With the Inbox toggle on, inbox tasks are listed under Unscheduled, so spare time can be filled from them; a task timed for today is on the timeline even while still in the inbox. A new `相談` button attaches the rest of the day, free slots included, to the next prompt. Schedule rows are now as tall as task rows.
+- **The mods Tasks pane keeps its row buttons side by side again** (PR #543). On Claude Desktop the backlog, attach and `⋯` controls had stacked vertically in both views. `workhub-claude-mods` is 0.17.0; update the plugin and restart Claude Desktop.
+
 ## 0.189.0 (2026-12-24)
 
 - **Configurable working hours (`work_hours`) in Settings** (T-1849). Settings → General now carries a vault-scoped Working hours picker (`HH:MM`–`HH:MM`, default `09:00-18:00`, stored in `<vault>/.workhub/settings.json`) so the Today timeline can compute free slots against each owner's own workday.
