@@ -195,6 +195,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
   "task.terminal.embedLabel": "ターミナルを埋め込む",
   "task.terminal.embedDescription":
     "外部ウィンドウを起動する代わりに、アプリ内に herdr を表示します。オフにするとこのボタンの横の「ターミナル」トグルが隠れます。",
+  "task.kanban.completeAllReview": "レビュー中タスクをすべて完了にする",
   "task.kanban.archiveAllDone": "完了タスクをすべてアーカイブ",
 
   "task.assignee.me": "自分",
@@ -257,6 +258,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
 
   "task.confirm.deleteTitle": "タスクを削除",
   "task.confirm.deleteDescription": "「{id} {title}」をゴミ箱に移動しますか？",
+  "task.confirm.completeReviewDescriptionOne": "レビュー列の1件のタスクを完了にしますか？",
+  "task.confirm.completeReviewDescriptionOther": "レビュー列の{count}件すべてのタスクを完了にしますか？",
+  "task.confirm.completeReviewConfirm": "完了にする",
   "task.confirm.archiveDoneDescriptionOne": "完了列の1件のタスクをアーカイブしますか？",
   "task.confirm.archiveDoneDescriptionOther": "完了列の{count}件すべてのタスクをアーカイブしますか？",
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.187.0 (2026-12-24)
+
+- **Mark all visible Review tasks as Done in one click** (T-1844). The Review column header on the Kanban board (both flat and grouped by project) now carries a bulk-complete button beside its task count, matching the Done column's bulk-archive button. Clicking it asks for confirmation and moves every currently visible Review task to `done` (stamping `completed` as usual).
+
 ## 0.186.0 (2026-12-20)
 
 - **The Clips tab can reload `~/.workhub/clips.json`, and each snippet can copy an improvement prompt.** The tab loaded the list once at startup and stayed mounted while hidden, so edits made outside the app (by an AI agent, say) never showed up — and saving the stale list would have overwritten them. A refresh button in the toolbar now re-reads the file, asking first when there are unsaved edits to discard. Each snippet row also gains a copy button that puts a Japanese prompt on the clipboard asking the receiving AI session to identify the snippet by its ID, propose an improvement, and update the file once the owner approves.

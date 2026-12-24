@@ -112,6 +112,7 @@ export function TasksView({
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
   /** Task whose blocked reason is being edited in the one-field dialog. */
   const [blockedTarget, setBlockedTarget] = useState<Task | null>(null);
+  const [completeReviewOpen, setCompleteReviewOpen] = useState(false);
   const [archiveDoneOpen, setArchiveDoneOpen] = useState(false);
   /** A start (drag to Doing, or an agent launch) held back because the task
    *  still has open predecessors; `run` is what "Start anyway" does. */
@@ -660,6 +661,18 @@ export function TasksView({
     [applyUpdates],
   );
 
+  // Non-archived Review tasks currently visible — the targets of a bulk complete.
+  const reviewToComplete = useMemo(
+    () => visible.filter((t) => t.status === "review" && !t.archived),
+    [visible],
+  );
+
+  const confirmCompleteReview = useCallback(() => {
+    setCompleteReviewOpen(false);
+    if (reviewToComplete.length === 0) return;
+    void applyUpdates(reviewToComplete.map((t) => ({ id: t.id, status: "done" })));
+  }, [reviewToComplete, applyUpdates]);
+
   // Non-archived Done tasks currently visible — the targets of a bulk archive.
   const doneToArchive = useMemo(
     () => visible.filter((t) => t.status === "done" && !t.archived),
@@ -1116,6 +1129,7 @@ export function TasksView({
                 onEditBlocked={setBlockedTarget}
                 onUnblock={unblockTask}
                 onArchive={setArchived}
+                onCompleteReview={() => setCompleteReviewOpen(true)}
                 onArchiveDone={() => setArchiveDoneOpen(true)}
                 onDelete={setDeleteTarget}
               />
@@ -1238,6 +1252,19 @@ export function TasksView({
           run?.();
         }}
         onClose={() => setProjectGuard(null)}
+      />
+
+      <ConfirmDialog
+        open={completeReviewOpen}
+        title={t("task.kanban.completeAllReview")}
+        description={
+          reviewToComplete.length === 1
+            ? t("task.confirm.completeReviewDescriptionOne")
+            : t("task.confirm.completeReviewDescriptionOther", { count: reviewToComplete.length })
+        }
+        confirmLabel={t("task.confirm.completeReviewConfirm")}
+        onConfirm={confirmCompleteReview}
+        onClose={() => setCompleteReviewOpen(false)}
       />
 
       <ConfirmDialog
