@@ -1114,8 +1114,9 @@ export const register: Register = on => {
       </Box>
     )
 
+    // A real Box, not a fragment: the desktop app stacks a fragment's children.
     const renderTaskControls = (t: Task) => (
-      <>
+      <Box key={`${t.id}-controls`} flexShrink={0} alignItems="center">
         {t.backlogFile && (
           <Box flexShrink={0} marginLeft={1}>
             <Button
@@ -1162,7 +1163,7 @@ export const register: Register = on => {
             />
           </Box>
         )}
-      </>
+      </Box>
     )
 
     return (
