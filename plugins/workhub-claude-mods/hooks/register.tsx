@@ -99,10 +99,10 @@ const SECTIONS = [
   { status: 'done', icon: 'done', color: '#22c55e', emoji: '✅', label: 'Done' },
 ] as const
 
-// A select makes a task row taller than a line of text. This invisible image
-// gives the other timeline rows the same height (px).
-const ROW_HEIGHT = 36
-const ROW_SPACER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${ROW_HEIGHT}"></svg>`
+// A select makes a task row taller than a line of text; the other timeline
+// rows take this height (cells) to match. Not an image of that height: one in
+// a row made the desktop pane's wheel scrolling snap back toward the top.
+const TIMELINE_ROW_CELLS = 2
 
 // Meetings stand out and breaks recede; any other label is one plain color.
 function labelColor(label: string): string {
@@ -1166,7 +1166,7 @@ export const register: Register = on => {
       viewMode === 'today' ? buildTimeline([...inScope, ...timedInbox], events, today, workHours) : undefined
     const onTimeline = new Set(timeline?.items.flatMap(i => (i.kind === 'task' ? [i.task.id] : [])))
     const unplacedInbox = rows.inbox.filter(t => !onTimeline.has(t.id))
-    const rowSpacer = Svg && Select ? <Svg source={ROW_SPACER_SVG} alt="" width={1} height={ROW_HEIGHT} /> : null
+    const rowHeight = Select ? TIMELINE_ROW_CELLS : undefined
     const freeLeft = timeline ? remainingFreeMinutes(timeline.items, nowMin) : 0
     // Over: a done task, or an event or gap whose end has passed. A task past
     // its time and not done stays in view, so nothing left over gets lost.
@@ -1398,8 +1398,7 @@ export const register: Register = on => {
                 const active = item.startMin <= nowMin && nowMin < item.endMin
                 if (item.kind === 'gap') {
                   out.push(
-                    <Box key={`gap-${idx}`} alignItems="center">
-                      {rowSpacer}
+                    <Box key={`gap-${idx}`} alignItems="center" minHeight={rowHeight}>
                       <Text color={past ? undefined : 'green'} dimColor={past} {...small}>
                         {'  '}
                         {item.time} ── 空き {formatDuration(item.minutes)}
@@ -1408,8 +1407,7 @@ export const register: Register = on => {
                   )
                 } else if (item.kind === 'event') {
                   out.push(
-                    <Box key={`event-${idx}-${item.startMin}`} alignItems="center">
-                      {rowSpacer}
+                    <Box key={`event-${idx}-${item.startMin}`} alignItems="center" minHeight={rowHeight}>
                       <Box flexShrink={0}>
                         <Text color={active ? 'yellow' : undefined} dimColor={!active} {...small}>
                           {'  '}
