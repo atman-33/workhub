@@ -97,6 +97,11 @@ const SECTIONS = [
   { status: 'done', icon: 'done', color: '#22c55e', emoji: '✅', label: 'Done' },
 ] as const
 
+// A select makes a task row taller than a line of text. This invisible image
+// gives the other timeline rows the same height (px).
+const ROW_HEIGHT = 36
+const ROW_SPACER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${ROW_HEIGHT}"></svg>`
+
 // ---------------------------------------------------------------- tasks
 function field(head: string, key: string): string {
   const m = head.match(new RegExp(`^${key}:[ \t]*(.*)$`, 'm'))
@@ -188,6 +193,29 @@ export function remainingFreeMinutes(items: TimelineItem[], nowMin: number): num
   return total
 }
 
+// What the "相談" button puts on the next prompt: what is left of today, so a
+// task can be placed into a free slot.
+export function scheduleContext(
+  items: TimelineItem[],
+  today: string,
+  nowMin: number,
+  workHours: WorkHours,
+): string {
+  const lines = items
+    .filter(it => it.endMin > nowMin)
+    .map(it => {
+      if (it.kind === 'mtg') return `${it.time} MTG ${it.title}`
+      if (it.kind === 'task') return `${it.time} ${it.task.id} ${it.task.title}`
+      const from = Math.max(it.startMin, nowMin)
+      return `${formatHHMM(from)}-${formatHHMM(it.endMin)} free (${formatDuration(it.endMin - from)})`
+    })
+  return [
+    `Today's schedule: ${today}, now ${formatHHMM(nowMin)}, working hours ${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`,
+    ...(lines.length > 0 ? lines : ['Nothing is left in the working hours.']),
+    'Once the owner agrees on a slot, record it with task-cli: update <id> --scheduled "YYYY-MM-DD HH:MM" --duration <minutes>',
+  ].join('\n')
+}
+
 // Parses `- HH:MM-HH:MM Title` lines from `<vault>/daily-schedule/YYYY-MM-DD.md`.
 export function parseDailySchedule(text: string): ScheduleEvent[] {
   const out: ScheduleEvent[] = []
@@ -229,7 +257,6 @@ export function buildTimeline(
 
   const unscheduled: Task[] = []
   for (const t of tasks) {
-    if (t.status === 'inbox') continue
     const m = t.scheduled.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})$/)
     if (m && m[1] === today) {
       const startMin = parseHHMM(m[2])
@@ -870,6 +897,8 @@ export const register: Register = on => {
 
   // Tasks picked with 📎 in the pane; the next prompt carries them as context.
   let pending: AttachedTask[] = []
+  // Today's schedule picked with 相談, carried by the same prompt.
+  let consult: string | undefined
 
   // A written file joins the list once the call has gone through.
   on('tool.call', async ($, e: any, next) => {
@@ -936,11 +965,12 @@ export const register: Register = on => {
     // Attached tasks ride this prompt as context Claude reads but the
     // transcript does not show, exactly once. A command prompt keeps them
     // for the next plain prompt.
-    if (pending.length > 0 && !(e as any).command) {
-      const text = attachedContext(pending)
+    if ((pending.length > 0 || consult) && !(e as any).command) {
+      const texts = [...(consult ? [consult] : []), ...(pending.length > 0 ? [attachedContext(pending)] : [])]
       pending = []
+      consult = undefined
       $.ui.invalidate('ui.render')
-      return next({ ...(e as any), context: [...(((e as any).context) ?? []), text] })
+      return next({ ...(e as any), context: [...(((e as any).context) ?? []), ...texts] })
     }
 
     return next(e)
@@ -960,9 +990,22 @@ export const register: Register = on => {
     })
     // What the next prompt will carry, on the line nearest the prompt box. A
     // press on a task takes it off again.
-    const attached = pending.length > 0 && (
+    const attached = (pending.length > 0 || consult !== undefined) && (
       <Box flexWrap="wrap" alignItems="center">
         <Text dimColor>📎 Attached</Text>
+        {consult !== undefined && (
+          <Box marginLeft={2}>
+            <Button
+              key="detach-schedule"
+              label="予定 ✕"
+              plain
+              onPress={() => {
+                consult = undefined
+                $.ui.invalidate('ui.render')
+              }}
+            />
+          </Box>
+        )}
         {pending.map(p => (
           <Box key={p.id} marginLeft={2}>
             <Button
@@ -1093,7 +1136,19 @@ export const register: Register = on => {
     // note, one quiet glyph at the row's end opens the backlog entry note.
     const BACKLOG_GLYPH = '▤'
     const sectionByStatus = new Map(SECTIONS.map(s => [s.status, s]))
-    const timeline = viewMode === 'today' ? buildTimeline(inScope, events, today, workHours) : undefined
+    // A task given a time today is on the timeline even while the inbox is off.
+    const timedInbox = tasks.filter(
+      t =>
+        !showInbox &&
+        t.status === 'inbox' &&
+        t.scheduled.startsWith(`${today} `) &&
+        (current === ALL || (t.project || NONE) === current),
+    )
+    const timeline =
+      viewMode === 'today' ? buildTimeline([...inScope, ...timedInbox], events, today, workHours) : undefined
+    const onTimeline = new Set(timeline?.items.flatMap(i => (i.kind === 'task' ? [i.task.id] : [])))
+    const unplacedInbox = rows.inbox.filter(t => !onTimeline.has(t.id))
+    const rowSpacer = Svg && Select ? <Svg source={ROW_SPACER_SVG} alt="" width={1} height={ROW_HEIGHT} /> : null
     const freeLeft = timeline ? remainingFreeMinutes(timeline.items, nowMin) : 0
     const workHoursLabel = `${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`
     const nowTimeLabel = formatHHMM(nowMin)
@@ -1166,6 +1221,33 @@ export const register: Register = on => {
       </Box>
     )
 
+    // A task with no time today: the Unscheduled and Inbox lists of Today.
+    const renderLooseRow = (t: Task) => {
+      const sec = sectionByStatus.get(t.status as any)
+      return (
+        <Box key={`uns-${t.id}`}>
+          <Box flexShrink={0} alignItems="center">
+            <Text>{'  '}</Text>
+            {sec &&
+              (Svg ? (
+                <Svg source={svg(sec.icon, sec.color)} alt={sec.label} width={12} height={12} />
+              ) : (
+                <Text>{sec.emoji}</Text>
+              ))}
+            <Text> </Text>
+            <Button key={`${t.id}-note`} label={t.id} plain onPress={() => openInObsidian($, t.file)} />
+          </Box>
+          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+            <Text wrap="truncate-end" {...small} color={marks(t, today)[0]?.text}>
+              {' '}
+              {t.title}
+            </Text>
+          </Box>
+          {renderTaskControls(t)}
+        </Box>
+      )
+    }
+
     return (
       <Box flexDirection="column">
         {error && <Text color="red">Failed to read tasks: {error}</Text>}
@@ -1227,8 +1309,10 @@ export const register: Register = on => {
             />
           </Box>
         </Box>
-        {pending.length > 0 && (
-          <Text dimColor>Attached: {pending.map(p => p.id).join(', ')}</Text>
+        {(pending.length > 0 || consult !== undefined) && (
+          <Text dimColor>
+            Attached: {[...(consult !== undefined ? ['予定'] : []), ...pending.map(p => p.id)].join(', ')}
+          </Text>
         )}
         {viewMode === 'today' && timeline ? (
           <Box flexDirection="column" marginTop={1}>
@@ -1250,6 +1334,20 @@ export const register: Register = on => {
                 {' '}
                 残空き {formatDuration(freeLeft)}
               </Text>
+              <Box marginLeft={2}>
+                <Button
+                  key="consult"
+                  label="相談"
+                  plain
+                  onPress={() => {
+                    // Every project: a slot another project holds is not free.
+                    const all = buildTimeline(tasks, events, today, workHours)
+                    consult = scheduleContext(all.items, today, nowMin, workHours)
+                    $.ui.toast('Attached today\'s schedule')
+                    $.ui.invalidate('ui.render')
+                  }}
+                />
+              </Box>
             </Box>
             {(() => {
               const out: any[] = []
@@ -1263,7 +1361,8 @@ export const register: Register = on => {
                 const active = item.startMin <= nowMin && nowMin < item.endMin
                 if (item.kind === 'gap') {
                   out.push(
-                    <Box key={`gap-${idx}`}>
+                    <Box key={`gap-${idx}`} alignItems="center">
+                      {rowSpacer}
                       <Text color={past ? undefined : 'green'} dimColor={past} {...small}>
                         {'  '}
                         {item.time} ── 空き {formatDuration(item.minutes)}
@@ -1272,7 +1371,8 @@ export const register: Register = on => {
                   )
                 } else if (item.kind === 'mtg') {
                   out.push(
-                    <Box key={`mtg-${idx}-${item.startMin}`}>
+                    <Box key={`mtg-${idx}-${item.startMin}`} alignItems="center">
+                      {rowSpacer}
                       <Box flexShrink={0}>
                         <Text color={active ? 'yellow' : undefined} dimColor={!active} {...small}>
                           {'  '}
@@ -1351,37 +1451,13 @@ export const register: Register = on => {
                     $.ui.invalidate('ui.render')
                   }}
                 />
-                {showUnscheduled &&
-                  timeline.unscheduled.map(t => {
-                    const sec = sectionByStatus.get(t.status as any)
-                    return (
-                      <Box key={`uns-${t.id}`}>
-                        <Box flexShrink={0} alignItems="center">
-                          <Text>{'  '}</Text>
-                          {sec &&
-                            (Svg ? (
-                              <Svg source={svg(sec.icon, sec.color)} alt={sec.label} width={12} height={12} />
-                            ) : (
-                              <Text>{sec.emoji}</Text>
-                            ))}
-                          <Text> </Text>
-                          <Button
-                            key={`${t.id}-note`}
-                            label={t.id}
-                            plain
-                            onPress={() => openInObsidian($, t.file)}
-                          />
-                        </Box>
-                        <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-                          <Text wrap="truncate-end" {...small} color={marks(t, today)[0]?.text}>
-                            {' '}
-                            {t.title}
-                          </Text>
-                        </Box>
-                        {renderTaskControls(t)}
-                      </Box>
-                    )
-                  })}
+                {showUnscheduled && timeline.unscheduled.map(renderLooseRow)}
+              </Box>
+            )}
+            {showInbox && unplacedInbox.length > 0 && (
+              <Box flexDirection="column" marginTop={1}>
+                <Text bold>Inbox ({unplacedInbox.length})</Text>
+                {unplacedInbox.map(renderLooseRow)}
               </Box>
             )}
           </Box>
