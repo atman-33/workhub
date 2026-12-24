@@ -773,8 +773,13 @@ test('Today view merges scheduled tasks, MTG events, gaps, and unscheduled tasks
   expect(t).toContain('Today · 2026-12-24')
   expect(t).toContain('(09:00-18:00)')
   expect(t).toContain('残空き 4h30m')
-  expect(t).toContain('09:00-09:30 ── 空き 30m')
-  expect(t).toContain('朝会')
+  // What is over is folded until the toggle opens it, and that is remembered.
+  expect(t).not.toContain('朝会')
+  await ui.press({ key: 'finished-toggle' })
+  expect(store.showFinished).toBe(true)
+  const opened = await textsOf(ui)
+  expect(opened).toContain('09:00-09:30 ── 空き 30m')
+  expect(opened).toContain('朝会')
   expect(t).toContain('10:00-11:30')
   expect(t).toContain('10:15')
   expect(t).toContain('11:30-13:00 ── 空き 1h30m')
@@ -885,6 +890,31 @@ test('Today lists the inbox once switched on, and always places a timed inbox ta
   // once on the timeline, not listed again
   expect((await ui.findAll({ type: 'Button' })).filter((b: any) => b.text === 'T-0003').length).toBe(1)
   await ui.unmount()
+})
+
+test('a task past its time stays in view until it is done', async ($, on) => {
+  const late = {
+    'T-0004 d.md': file('T-0004', 'left over', 'todo', 'scheduled: 2026-12-24 09:00\nduration: 30\n'),
+    'T-0005 e.md': file(
+      'T-0005',
+      'already finished',
+      'done',
+      'scheduled: 2026-12-24 09:30\nduration: 30\ncompleted: 2026-12-24\n',
+    ),
+  }
+  Object.assign(dayFiles, late)
+  try {
+    stubDay(on, { viewMode: 'today' })
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    const text = await textsOf(ui)
+    expect(text).toContain('left over')
+    expect(text).not.toContain('already finished')
+    const toggle: any = await ui.find({ key: 'finished-toggle' })
+    expect(toggle.props.label).toBe('▸ Finished (1)')
+    await ui.unmount()
+  } finally {
+    for (const name of Object.keys(late)) delete dayFiles[name]
+  }
 })
 
 test('相談 attaches what is left of today to the next prompt, once', async ($, on) => {

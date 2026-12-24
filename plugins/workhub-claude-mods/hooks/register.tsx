@@ -6,6 +6,7 @@ const FILTER_KEY = 'projectFilter'
 const INBOX_KEY = 'showInbox'
 const VIEW_KEY = 'viewMode'
 const UNSCHED_KEY = 'showUnscheduled'
+const FINISHED_KEY = 'showFinished'
 const GAP_MIN_MINUTES = 15
 const DEFAULT_WORK_HOURS: WorkHours = { startMin: 9 * 60, endMin: 18 * 60 }
 const ALL = '__all__'
@@ -98,10 +99,10 @@ const SECTIONS = [
   { status: 'done', icon: 'done', color: '#22c55e', emoji: '✅', label: 'Done' },
 ] as const
 
-// A select makes a task row taller than a line of text. This invisible image
-// gives the other timeline rows the same height (px).
-const ROW_HEIGHT = 36
-const ROW_SPACER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${ROW_HEIGHT}"></svg>`
+// A select makes a task row taller than a line of text; the other timeline
+// rows take this height (cells) to match. Not an image of that height: one in
+// a row made the desktop pane's wheel scrolling snap back toward the top.
+const TIMELINE_ROW_CELLS = 2
 
 // Meetings stand out and breaks recede; any other label is one plain color.
 function labelColor(label: string): string {
@@ -903,6 +904,8 @@ export const register: Register = on => {
   let viewMode: ViewMode | undefined
   // Whether the unscheduled section in Today view is expanded.
   let showUnscheduled: boolean | undefined
+  // Whether Today also lists what is over; folded until asked for.
+  let showFinished: boolean | undefined
 
   // The files this session wrote in the vault, newest first.
   let artifacts: string[] = []
@@ -1100,6 +1103,9 @@ export const register: Register = on => {
     if (showUnscheduled === undefined) {
       showUnscheduled = (await $.store.get(UNSCHED_KEY)) !== false
     }
+    if (showFinished === undefined) {
+      showFinished = (await $.store.get(FINISHED_KEY)) === true
+    }
 
     // Done is a log of today's finish, so it stays in id order; the open
     // columns follow `order`, which an agent sets with `task-cli reorder`.
@@ -1160,8 +1166,14 @@ export const register: Register = on => {
       viewMode === 'today' ? buildTimeline([...inScope, ...timedInbox], events, today, workHours) : undefined
     const onTimeline = new Set(timeline?.items.flatMap(i => (i.kind === 'task' ? [i.task.id] : [])))
     const unplacedInbox = rows.inbox.filter(t => !onTimeline.has(t.id))
-    const rowSpacer = Svg && Select ? <Svg source={ROW_SPACER_SVG} alt="" width={1} height={ROW_HEIGHT} /> : null
+    const rowHeight = Select ? TIMELINE_ROW_CELLS : undefined
     const freeLeft = timeline ? remainingFreeMinutes(timeline.items, nowMin) : 0
+    // Over: a done task, or an event or gap whose end has passed. A task past
+    // its time and not done stays in view, so nothing left over gets lost.
+    const isOver = (i: TimelineItem) =>
+      i.kind === 'task' ? i.task.status === 'done' : i.endMin <= nowMin
+    const finishedCount = timeline?.items.filter(i => i.kind !== 'gap' && isOver(i)).length ?? 0
+    const visibleItems = timeline?.items.filter(i => showFinished || !isOver(i)) ?? []
     const workHoursLabel = `${formatHHMM(workHours.startMin)}-${formatHHMM(workHours.endMin)}`
     const nowTimeLabel = formatHHMM(nowMin)
     const renderNowLine = (key: string) => (
@@ -1361,10 +1373,23 @@ export const register: Register = on => {
                 />
               </Box>
             </Box>
+            {finishedCount > 0 && (
+              <Button
+                key="finished-toggle"
+                label={`${showFinished ? '▾' : '▸'} Finished (${finishedCount})`}
+                plain
+                dimColor
+                onPress={async () => {
+                  showFinished = !showFinished
+                  await $.store.set(FINISHED_KEY, showFinished)
+                  $.ui.invalidate('ui.render')
+                }}
+              />
+            )}
             {(() => {
               const out: any[] = []
               let nowDrawn = false
-              timeline.items.forEach((item, idx) => {
+              visibleItems.forEach((item, idx) => {
                 if (!nowDrawn && nowMin < item.startMin) {
                   out.push(renderNowLine(`now-before-${idx}`))
                   nowDrawn = true
@@ -1373,8 +1398,7 @@ export const register: Register = on => {
                 const active = item.startMin <= nowMin && nowMin < item.endMin
                 if (item.kind === 'gap') {
                   out.push(
-                    <Box key={`gap-${idx}`} alignItems="center">
-                      {rowSpacer}
+                    <Box key={`gap-${idx}`} alignItems="center" minHeight={rowHeight}>
                       <Text color={past ? undefined : 'green'} dimColor={past} {...small}>
                         {'  '}
                         {item.time} ── 空き {formatDuration(item.minutes)}
@@ -1383,8 +1407,7 @@ export const register: Register = on => {
                   )
                 } else if (item.kind === 'event') {
                   out.push(
-                    <Box key={`event-${idx}-${item.startMin}`} alignItems="center">
-                      {rowSpacer}
+                    <Box key={`event-${idx}-${item.startMin}`} alignItems="center" minHeight={rowHeight}>
                       <Box flexShrink={0}>
                         <Text color={active ? 'yellow' : undefined} dimColor={!active} {...small}>
                           {'  '}
