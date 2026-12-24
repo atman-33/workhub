@@ -53,6 +53,19 @@ const LANGUAGES: { id: string; label: string }[] = [
   { id: "ja", label: "日本語" },
 ];
 
+/** Time options (15-minute steps, 05:00-23:45) for the working-hours selects. */
+const WORK_HOUR_OPTIONS: string[] = Array.from({ length: 19 * 4 }, (_, i) => {
+  const total = 5 * 60 + i * 15;
+  const h = String(Math.floor(total / 60)).padStart(2, "0");
+  const m = String(total % 60).padStart(2, "0");
+  return `${h}:${m}`;
+});
+
+function splitWorkHours(raw: string): [string, string] {
+  const m = raw.trim().match(/^(\d{2}:\d{2})-(\d{2}:\d{2})$/);
+  return m ? [m[1], m[2]] : ["09:00", "18:00"];
+}
+
 /** What "send to Claude Desktop" opens for a task. */
 const CLAUDE_DESKTOP_MODES: { id: string; labelKey: MessageKey }[] = [
   { id: "code", labelKey: "settings.agents.claudeDesktop.modeCode" },
@@ -136,6 +149,7 @@ const DEFAULTS: Settings = {
   docs_list_pane: false,
   docs_allow_remote_images: false,
   docs_show_hidden: false,
+  work_hours: "09:00-18:00",
 };
 
 interface Props {
@@ -334,6 +348,53 @@ export function SettingsDialog({ open, settings, onClose, onSave }: Props) {
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {t("settings.general.language.description")}
+                </p>
+              </div>
+              <div className="space-y-2 rounded-md border p-3">
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  {t("settings.general.workHours.title")}
+                  <VaultScopedBadge />
+                </p>
+                {(() => {
+                  const [start, end] = splitWorkHours(draft.work_hours);
+                  return (
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={start}
+                        onValueChange={(v) => setDraft({ ...draft, work_hours: `${v}-${end}` })}
+                      >
+                        <SelectTrigger size="sm" className="w-28">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {WORK_HOUR_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              {opt}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <span className="text-xs text-muted-foreground">–</span>
+                      <Select
+                        value={end}
+                        onValueChange={(v) => setDraft({ ...draft, work_hours: `${start}-${v}` })}
+                      >
+                        <SelectTrigger size="sm" className="w-28">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {WORK_HOUR_OPTIONS.map((opt) => (
+                            <SelectItem key={opt} value={opt}>
+                              {opt}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  );
+                })()}
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.general.workHours.description")}
                 </p>
               </div>
               <div className="space-y-2 rounded-md border p-3">

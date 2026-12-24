@@ -370,6 +370,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
   "settings.general.language.title": "表示言語",
   "settings.general.language.description":
     "アプリの画面が表示される言語です。スケジュールカレンダーとその HTML エクスポートを含みます。未翻訳の画面は英語のままです。表示のみに影響し、ノートに書き込まれる内容は翻訳されません。",
+  "settings.general.workHours.title": "定時時間帯",
+  "settings.general.workHours.description":
+    "1日の基本となる稼働時間帯（開始〜終了）です。Today タイムラインの空き枠計算に使われます。特定の日だけ変えたい場合は `daily-schedule/YYYY-MM-DD.md` に `hours: HH:MM-HH:MM` を書くと上書きできます。",
   "settings.general.startup.title": "起動",
   "settings.general.startup.autostart": "Windows サインイン時に workhub を起動する",
   "settings.general.startup.autostartDescription":

@@ -381,6 +381,9 @@ export const en = {
   "settings.general.language.title": "Display language",
   "settings.general.language.description":
     "Language the app's screens are shown in, including the schedule calendar and its HTML export. Screens not yet translated stay in English. Display only — nothing written to your notes is translated.",
+  "settings.general.workHours.title": "Working hours",
+  "settings.general.workHours.description":
+    "Default start and end of your workday (HH:MM–HH:MM), used by the Today timeline to highlight free slots. You can still override a single day with `hours: HH:MM-HH:MM` in `daily-schedule/YYYY-MM-DD.md`.",
   "settings.general.startup.title": "Startup",
   "settings.general.startup.autostart": "Start workhub when I sign in to Windows",
   "settings.general.startup.autostartDescription":

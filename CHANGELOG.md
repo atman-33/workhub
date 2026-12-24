@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.189.0 (2026-12-24)
+
+- **Configurable working hours (`work_hours`) in Settings** (T-1849). Settings → General now carries a vault-scoped Working hours picker (`HH:MM`–`HH:MM`, default `09:00-18:00`, stored in `<vault>/.workhub/settings.json`) so the Today timeline can compute free slots against each owner's own workday.
+
 ## 0.188.0 (2026-12-24)
 
 - **Tasks can now carry a planned start time (`scheduled`) and optional estimated duration (`duration`)** (T-1845). The task editor's Optional section reuses `DateTimePicker` for `scheduled` (`YYYY-MM-DD HH:MM`, local time) and adds a `duration` (minutes) field with quick presets (`30m` / `60m` / `90m` / `120m`). Both fields round-trip in task frontmatter (omitted when unset), appear in `_ai/index/tasks.json`, display on Kanban cards and list rows, and are supported by `task-cli.mjs` (`--scheduled` / `--duration`) and `vault-template/.claude/rules/tasks.md`. The `workhub` plugin is 0.68.0.

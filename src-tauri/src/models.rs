@@ -362,6 +362,13 @@ pub struct Settings {
     /// reasoning as `docs_list_pane`.
     #[serde(default)]
     pub docs_show_hidden: bool,
+    /// Daily working hours (`HH:MM-HH:MM`, default `"09:00-18:00"`), used by
+    /// the timeline view to compute full-day free slots (T-1849).
+    ///
+    /// Vault-scoped: working hours belong to the owner's routine rather than
+    /// one machine, so a second PC cloning the vault gets the same range.
+    #[serde(default = "default_work_hours")]
+    pub work_hours: String,
     /// Display language of the app UI: "en" | "ja" (T-0409). Display only -
     /// nothing written to a file is ever localized. The schedule calendar and
     /// its HTML export follow it too; it replaces the schedule-only
@@ -627,8 +634,13 @@ impl Default for Settings {
             docs_list_pane: false,
             docs_allow_remote_images: false,
             docs_show_hidden: false,
+            work_hours: default_work_hours(),
         }
     }
+}
+
+fn default_work_hours() -> String {
+    "09:00-18:00".to_string()
 }
 
 /// One registered document root in the Docs tab (T-0259).
