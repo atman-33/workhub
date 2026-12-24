@@ -194,6 +194,16 @@ fn render_frontmatter(t: &Task) -> String {
     } else {
         format!("depends_on: {}\n", render_tags(&t.depends_on))
     };
+    let scheduled_line = if t.scheduled.is_empty() {
+        String::new()
+    } else {
+        format!("scheduled: {}\n", t.scheduled)
+    };
+    let duration_line = t
+        .duration
+        .filter(|&d| d > 0)
+        .map(|d| format!("duration: {d}\n"))
+        .unwrap_or_default();
     // Same policy once more: `completed` is only written while it carries a
     // time, so every task file written before T-0727 stays byte-identical on
     // round-trip. It sits right after `updated`, the stamp it was taken with.
@@ -203,7 +213,7 @@ fn render_frontmatter(t: &Task) -> String {
         format!("completed: {}\n", t.completed)
     };
     format!(
-        "---\nid: {}\ntitle: {}\nstatus: {}\nassignee: {}\nproject: {}\n{}priority: {}\n{}{}due: {}\ntags: {}\n{}{}{}{}{}created: {}\nupdated: {}\n{}---\n",
+        "---\nid: {}\ntitle: {}\nstatus: {}\nassignee: {}\nproject: {}\n{}priority: {}\n{}{}due: {}\n{}{}tags: {}\n{}{}{}{}{}created: {}\nupdated: {}\n{}---\n",
         t.id,
         yaml_scalar(&t.title),
         t.status,
@@ -214,6 +224,8 @@ fn render_frontmatter(t: &Task) -> String {
         model_line,
         order_line,
         t.due,
+        scheduled_line,
+        duration_line,
         render_tags(&t.tags),
         archived_line,
         confirm_line,
@@ -263,6 +275,12 @@ fn parse_task_file(path: &Path) -> Result<Task, String> {
         model: get("model"),
         order: raw.map.get("order").and_then(|v| v.parse::<f64>().ok()),
         due: get("due"),
+        scheduled: get("scheduled"),
+        duration: raw
+            .map
+            .get("duration")
+            .and_then(|v| v.parse::<u32>().ok())
+            .filter(|&d| d > 0),
         tags: raw.tags,
         archived: raw
             .map
@@ -443,6 +461,8 @@ pub struct CreateTaskInput {
     pub blocked_since: Option<String>,
     pub depends_on: Option<Vec<String>>,
     pub due: Option<String>,
+    pub scheduled: Option<String>,
+    pub duration: Option<u32>,
     pub tags: Option<Vec<String>>,
     pub body: Option<String>,
 }
@@ -470,6 +490,9 @@ pub struct UpdateTaskInput {
     pub model: Option<String>,
     pub order: Option<f64>,
     pub due: Option<String>,
+    pub scheduled: Option<String>,
+    /// Positive minutes sets duration; `Some(0)` clears it.
+    pub duration: Option<u32>,
     pub tags: Option<Vec<String>>,
     pub archived: Option<bool>,
     pub confirm: Option<bool>,
@@ -503,6 +526,8 @@ pub fn create_task(vault: &Path, input: CreateTaskInput) -> Result<Task, String>
         model: input.model.unwrap_or_default(),
         order: Some(order),
         due: input.due.unwrap_or_default(),
+        scheduled: input.scheduled.unwrap_or_default(),
+        duration: input.duration.filter(|&d| d > 0),
         tags: input.tags.unwrap_or_default(),
         archived: false,
         confirm: input.confirm.unwrap_or(false),
@@ -687,6 +712,12 @@ pub fn update_task(vault: &Path, input: UpdateTaskInput) -> Result<Task, String>
     if let Some(v) = input.due {
         task.due = v;
     }
+    if let Some(v) = input.scheduled {
+        task.scheduled = v;
+    }
+    if let Some(v) = input.duration {
+        task.duration = if v > 0 { Some(v) } else { None };
+    }
     if let Some(v) = input.tags {
         task.tags = v;
     }
@@ -819,6 +850,8 @@ struct IndexEntry<'a> {
     model: &'a str,
     order: Option<f64>,
     due: &'a str,
+    scheduled: &'a str,
+    duration: Option<u32>,
     tags: &'a [String],
     archived: bool,
     confirm: bool,
@@ -849,6 +882,8 @@ pub fn regenerate_index(vault: &Path) -> Result<(), String> {
             model: &t.model,
             order: t.order,
             due: &t.due,
+            scheduled: &t.scheduled,
+            duration: t.duration,
             tags: &t.tags,
             archived: t.archived,
             confirm: t.confirm,
@@ -1082,6 +1117,8 @@ mod tests {
                     model: String::new(),
                     order: None,
                     due: String::new(),
+                    scheduled: String::new(),
+                    duration: None,
                     tags: vec![],
                     archived: false,
                     confirm: false,
@@ -2181,6 +2218,51 @@ mod tests {
         // Idempotent: a second run is a no-op and doesn't error.
         migrate_archived_layout(&vault).unwrap();
         assert!(moved.exists());
+
+        fs::remove_dir_all(&vault).ok();
+    }
+
+    #[test]
+    fn scheduled_and_duration_roundtrip_and_clear() {
+        let vault = temp_vault("scheduled-duration");
+        let t = create_task(
+            &vault,
+            CreateTaskInput {
+                title: "scheduled work".into(),
+                scheduled: Some("2026-12-24 10:00".into()),
+                duration: Some(60),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(t.scheduled, "2026-12-24 10:00");
+        assert_eq!(t.duration, Some(60));
+
+        let raw = fs::read_to_string(&t.file).unwrap();
+        assert!(raw.contains("scheduled: 2026-12-24 10:00\n"));
+        assert!(raw.contains("duration: 60\n"));
+
+        let parsed = parse_task_file(&PathBuf::from(&t.file)).unwrap();
+        assert_eq!(parsed.scheduled, "2026-12-24 10:00");
+        assert_eq!(parsed.duration, Some(60));
+
+        // Clearing via empty string and 0 omits both lines from frontmatter.
+        let cleared = update_task(
+            &vault,
+            UpdateTaskInput {
+                id: t.id.clone(),
+                scheduled: Some(String::new()),
+                duration: Some(0),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(cleared.scheduled.is_empty());
+        assert_eq!(cleared.duration, None);
+
+        let raw_after = fs::read_to_string(&cleared.file).unwrap();
+        assert!(!raw_after.contains("scheduled:"));
+        assert!(!raw_after.contains("duration:"));
 
         fs::remove_dir_all(&vault).ok();
     }

@@ -958,6 +958,12 @@ pub struct Task {
     pub order: Option<f64>,
     #[serde(default)]
     pub due: String,
+    /// Planned start time (`YYYY-MM-DD HH:MM`, local time). Empty when unscheduled.
+    #[serde(default)]
+    pub scheduled: String,
+    /// Optional estimated duration in minutes (positive integer). Absent when unset.
+    #[serde(default)]
+    pub duration: Option<u32>,
     #[serde(default)]
     pub tags: Vec<String>,
     /// Hidden from the board by default; absent in frontmatter means false.

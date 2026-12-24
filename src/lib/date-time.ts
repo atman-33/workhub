@@ -46,3 +46,18 @@ export function applyDateTime(
   );
   return toUnix(next);
 }
+
+/** Parses `YYYY-MM-DD HH:MM` (local time) into unix seconds, or null when empty/invalid. */
+export function parseLocalDateTime(raw: string): number | null {
+  const m = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0);
+  if (Number.isNaN(d.getTime())) return null;
+  return toUnix(d);
+}
+
+/** Formats unix seconds into `YYYY-MM-DD HH:MM` (local time). */
+export function formatLocalDateTime(unix: number): string {
+  const d = new Date(unix * 1000);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

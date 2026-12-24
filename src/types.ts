@@ -889,6 +889,10 @@ export interface Task {
   /** Manual sort position within a status column; null when never reordered. */
   order: number | null;
   due: string;
+  /** Planned start time (`YYYY-MM-DD HH:MM`, local time); empty when unset. */
+  scheduled: string;
+  /** Optional estimated duration in minutes (positive integer); null when unset. */
+  duration: number | null;
   tags: string[];
   /** Hidden from the board by default; toggled via the task context menu. */
   archived: boolean;
@@ -963,6 +967,8 @@ export interface CreateTaskInput {
   blockedSince?: string;
   dependsOn?: string[];
   due?: string;
+  scheduled?: string;
+  duration?: number;
   tags?: string[];
   body?: string;
 }
@@ -978,6 +984,9 @@ export interface UpdateTaskInput {
   model?: string;
   order?: number;
   due?: string;
+  scheduled?: string;
+  /** Positive minutes sets duration; `0` clears it. */
+  duration?: number;
   tags?: string[];
   archived?: boolean;
   confirm?: boolean;

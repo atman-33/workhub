@@ -136,6 +136,12 @@ export function TaskList({ tasks, archiveFooter, waiting, onOpen, onLaunchAgent,
                 onCycle={(next) => onCyclePriority(task, next)}
                 className="shrink-0"
               />
+              {task.scheduled && (
+                <span className="shrink-0 text-xs text-sky-400/90">
+                  {task.scheduled}
+                  {task.duration ? ` (${task.duration}m)` : ""}
+                </span>
+              )}
               {task.due && (
                 <span className={cn("shrink-0 text-xs", dueTone(task.due, task.status))}>
                   {task.due}

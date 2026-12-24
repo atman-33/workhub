@@ -31,6 +31,11 @@ order: 2            # manual sort position within a status column; managed by th
                     # app. Never hand-edit it: an agent sets it with
                     # `task-cli reorder` / `move` (the `task-sequence` skill)
 due: 2026-07-20     # optional
+scheduled: 2026-07-19 10:00
+                    # optional; planned start time (`YYYY-MM-DD HH:MM`, local
+                    # time). Omitted when unscheduled
+duration: 60        # optional; estimated duration in minutes (positive
+                    # integer). Omitted when unset
 tags: []
 archived: true      # optional; absent = false. Hidden from the board by
                     # default; the app files it under tasks/archive/

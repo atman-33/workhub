@@ -144,6 +144,8 @@ const KNOWN_KEYS = new Set([
   "model",
   "order",
   "due",
+  "scheduled",
+  "duration",
   "tags",
   "archived",
   "created",
@@ -228,6 +230,11 @@ function renderFrontmatter(t) {
   const backlogLine = t.backlog ? `backlog: ${yamlScalar(t.backlog)}\n` : "";
   // JS String(3) is "3" (never "3.0"), matching the Rust render_order rule.
   const orderLine = t.order !== null && t.order !== undefined ? `order: ${String(t.order)}\n` : "";
+  const scheduledLine = t.scheduled ? `scheduled: ${t.scheduled}\n` : "";
+  const durationLine =
+    typeof t.duration === "number" && Number.isFinite(t.duration) && t.duration > 0
+      ? `duration: ${Math.trunc(t.duration)}\n`
+      : "";
   const archivedLine = t.archived ? "archived: true\n" : "";
   // Keys the CLI does not manage, in their original order and position
   // (between `archived` and `created`, matching the documented schema).
@@ -248,6 +255,8 @@ function renderFrontmatter(t) {
     modelLine +
     orderLine +
     `due: ${t.due}\n` +
+    scheduledLine +
+    durationLine +
     `tags: ${renderTags(t.tags)}\n` +
     archivedLine +
     extraLines +
@@ -264,6 +273,7 @@ function parseTaskFile(file) {
   const { map, tags, extra } = parseFrontmatter(front);
   const get = (k, dflt = "") => map[k] ?? dflt;
   const orderRaw = map.order !== undefined ? Number(map.order) : NaN;
+  const durationRaw = map.duration !== undefined ? Number(map.duration) : NaN;
   return {
     id: get("id"),
     title: get("title"),
@@ -275,6 +285,8 @@ function parseTaskFile(file) {
     model: get("model"),
     order: Number.isFinite(orderRaw) ? orderRaw : null,
     due: get("due"),
+    scheduled: get("scheduled"),
+    duration: Number.isFinite(durationRaw) && durationRaw > 0 ? Math.trunc(durationRaw) : null,
     tags,
     archived: map.archived === "true",
     extra,
@@ -332,6 +344,8 @@ function regenerateIndex(vault) {
     model: t.model,
     order: t.order,
     due: t.due,
+    scheduled: t.scheduled ?? "",
+    duration: t.duration ?? null,
     tags: t.tags,
     archived: t.archived,
     depends_on: depsOf(t),
@@ -537,7 +551,7 @@ function checkStartable(task, all, flags) {
 }
 
 function applyUpdates(task, flags, all) {
-  const editable = ["status", "assignee", "project", "backlog", "priority", "model", "due"];
+  const editable = ["status", "assignee", "project", "backlog", "priority", "model", "due", "scheduled"];
   let changed = false;
   const wasDone = task.status === "done";
   for (const key of editable) {
@@ -545,6 +559,11 @@ function applyUpdates(task, flags, all) {
       task[key] = flags[key];
       changed = true;
     }
+  }
+  if (flags.duration !== undefined) {
+    const n = Number(flags.duration);
+    task.duration = flags.duration === "" || !Number.isFinite(n) || n <= 0 ? null : Math.trunc(n);
+    changed = true;
   }
   // The completion stamp belongs to the transition, not the state — taken
   // when `done` is entered, cleared when it is left, never touched otherwise.
@@ -684,6 +703,11 @@ function cmdCreate(vault, flags) {
     model: flags.model ?? "",
     order: nextOrder(existing, status),
     due: flags.due ?? "",
+    scheduled: flags.scheduled ?? "",
+    duration: (() => {
+      const n = Number(flags.duration);
+      return flags.duration !== undefined && Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+    })(),
     tags: flags.tags ? flags.tags.split(",").map((s) => s.trim()).filter(Boolean) : [],
     archived: false,
     // `confirm` and `worktree` are not in KNOWN_KEYS, so they travel as extra
