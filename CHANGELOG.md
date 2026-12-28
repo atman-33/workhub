@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.190.1 (2026-12-28)
+
+- **Double-tapping Ctrl to open the Clips picker is stricter.** Both taps now have to be quick (held at most 200 ms each, with at most 300 ms between them) instead of sharing the system's 500 ms double-click time — and the first tap counts only if it was short too, where before a long Ctrl hold followed by one quick tap already opened the picker. The gesture itself is unchanged.
+
 ## 0.190.0 (2026-12-24)
 
 - **Agents in any vault now know how to write the daily schedule** (PR #546). The Today timeline of the mods Tasks pane reads `daily-schedule/YYYY-MM-DD.md`, but nothing told an agent the line format. The vault template now ships a `daily-schedule.md` rule that loads when a file in that folder is touched: `- HH:MM-HH:MM [Label] Title`, with `[MTG]` kept for real meetings. Existing vaults get it on the next template update.
