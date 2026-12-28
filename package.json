@@ -6,8 +6,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "pretauri": "node scripts/prune-target.mjs --check",
     "tauri": "tauri",
+    "pretauri:dev": "node scripts/prune-target.mjs --check",
     "tauri:dev": "tauri dev",
+    "cleanup:target": "node scripts/prune-target.mjs --apply",
     "test": "vitest run",
     "check:opencode": "tsc --noEmit -p vault-template/.opencode/tsconfig.json"
   },
