@@ -44,7 +44,7 @@ mod imp {
     use std::sync::Mutex;
     use tauri::{AppHandle, Manager};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetDoubleClickTime, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
     };
 
     /// Consumer name registered with `rawkey`.
@@ -107,8 +107,10 @@ mod imp {
         *trigger_slot() = vk;
         match vk {
             Some(_) => {
-                let threshold = unsafe { GetDoubleClickTime() } as u64;
-                *machine_slot() = Some(TapMachine::new(threshold));
+                *machine_slot() = Some(TapMachine::new(
+                    super::gesture::GAP_MS,
+                    super::gesture::MAX_HOLD_MS,
+                ));
                 // Register again even when already running: `rawkey::register`
                 // replaces the consumer under the same key rather than
                 // stacking one up, and re-applying the settings is how a user
