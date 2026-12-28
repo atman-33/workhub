@@ -3,6 +3,8 @@
 ## 0.190.1 (2026-12-28)
 
 - **Double-tapping Ctrl to open the Clips picker is stricter.** Both taps now have to be quick (held at most 200 ms each, with at most 300 ms between them) instead of sharing the system's 500 ms double-click time — and the first tap counts only if it was short too, where before a long Ctrl hold followed by one quick tap already opened the picker. The gesture itself is unchanged.
+- **The mods Today view can fold away finished items** (PR #547). A fold toggle collapses the done groups so the open work stays in view, and wheel scrolling in the pane no longer snaps back toward the top of the timeline.
+- **The mods pane's remaining labels are in English** (PR #548). The fold toggle and the other stragglers that still showed Japanese now match the rest of the pane. `workhub-claude-mods` is 0.18.1; update the plugin and restart Claude Desktop.
 
 ## 0.190.0 (2026-12-24)
 
